@@ -8,6 +8,7 @@ tables.out
 runner-tables.cpp
 endings/search.cpp
 endings/search.out
+by-numeral/search.out
 
 # notes, only kept locally
 CLAUDE.md

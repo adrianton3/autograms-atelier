@@ -124,6 +124,45 @@ one spends 60 seconds looking for a better order for the language that was compi
 ./tables.out tune 60
 ```
 
+### Complete search for any list of numerals
+
+The two searches above need a good letter order, and finding one takes longer than the search itself. This one doesn't
+need any preparation. It is compiled once and reads the numerals from a text file with one numeral per line, starting
+with 1, and `@` where the letter goes:
+
+```
+g++ by-numeral/search.cpp -o by-numeral/search.out -std=c++23 -O3 -march=native -pthread
+./by-numeral/search.out numerals.txt
+```
+
+The languages from above can be searched as well:
+
+```
+./by-numeral/search.out <(node by-numeral/list.js romanian)
+```
+
+Instead of choosing a count for one letter after another, it chooses which numerals are used, from the highest one down.
+Which letter gets which numeral follows from that: once all numerals are chosen the letters in them can be counted, and
+the counts have to be exactly the chosen numerals. A small table, made in a few milliseconds, tells how many of
+each letter the numerals that are still to be chosen can supply, so most dead ends are noticed early.
+
+| language  | best of the two above | by numeral |
+|-----------|----------------------:|-----------:|
+| Danish    |                  0.04 |       0.02 |
+| English   |                  0.05 |       0.02 |
+| Esperanto |                  0.03 |       0.01 |
+| French    |                   0.3 |       0.03 |
+| German    |                    11 |       0.04 |
+| Italian   |                  0.02 |      0.003 |
+| Latin     |                   2.5 |       0.05 |
+| Romanian  |                   0.2 |        0.2 |
+| Russian   |                    16 |        0.4 |
+| Spanish   |                   0.9 |        1.9 |
+| Turkish   |                   1.3 |       0.03 |
+
+These are seconds, on the same CPU and with 16 threads. It only finds reflexicons, not whole sentences, and only with
+counts that are in the file.
+
 ### Finnish and Swedish
 
 In these languages the ending depends on the letter that is counted: it is "två i:n" but "två f" in Swedish, and
