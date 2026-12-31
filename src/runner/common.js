@@ -77,12 +77,12 @@
 			})
 		})
 
-		entries.forEach((values) => { values.sort() })
+		entries.forEach((values) => { values.sort((a, b) => a - b) })
 
 		return entries.map(
 			(values) => values.length % 2 === 0
-				? (values[values.length / 2] + values[values.length / 2 + 1]) / 2
-				: values[Math.floor(values.length / 2) + 1]
+				? (values[values.length / 2 - 1] + values[values.length / 2]) / 2
+				: values[Math.floor(values.length / 2)]
 		)
 	}
 
