@@ -16,7 +16,6 @@
     --leaf: #008a17;
     --fruit: #6a4ce2;
     --pure: #f25f9a;
-    --old: #c9c9c4;
     --focus: #257de0;
 }
 
@@ -32,7 +31,6 @@
         --leaf: #0aac23;
         --fruit: #9887ef;
         --pure: #ff9cc4;
-        --old: #4a4a4a;
         --focus: #338ced;
     }
 }
@@ -162,12 +160,8 @@ and spread out is artistic freedom.</p>
 
 <h2>How wide each tree gets</h2>
 <p>The trees from root (bottom) to top, one level per letter. The width shows the number of branches on a logarithmic
-scale: each gridline is 1,000 times more than the one before. The original search is estimated by random sampling; the
-new one is counted exactly.</p>
-<div class="legend" style="padding:0 0 12px">
-<span><i style="width:14px;height:12px;border-radius:3px;background:var(--old)"></i>Original search, fudge 10 (estimated)</span>
-<span><i style="width:14px;height:12px;border-radius:3px;background:var(--leaf)"></i>New search, no fudge (exact)</span>
-</div>
+scale: each gridline is 1,000 times more than the one before. The last few letters are not searched one by one, so the
+top level is the number of times they are looked up in a table.</p>
 <div class="sil" id="sil"></div>
 <details><summary>All numbers as a table</summary><div class="scroll" id="table"></div></details>
 </main>
@@ -179,14 +173,13 @@ new one is counted exactly.</p>
 // Filled in by trees.js, one entry per language:
 //   name, order: the letters in the order they are searched
 //   total, levels: number of nodes in the whole tree and on every level
-//   old: the same for the original search (estimated)
 //   sols, pure: number of reflexicons, and how many of them have no fillers
 //   nodes: the branches as "depth,count,size,sols,pure;..." in base 36, parents before their children; zeros at the
 //     end of a branch are left out
 const DATA = /*DATA*/;
 
 const leafCount = 14000 // per tree
-const levelCount = Math.max(...DATA.map((lang) => lang.old.length))
+const levelCount = Math.max(...DATA.map((lang) => lang.levels.length))
 
 // ---------------------------------------------------------------- helpers
 
@@ -623,7 +616,7 @@ const rowsBottom = silhouetteTop + levelCount * rowHeight
 const silhouetteHeight = rowsBottom + 26
 
 // the scale is logarithmic; how many powers of 10 are needed to fit all trees
-const powerMax = Math.max(6, ...DATA.flatMap((lang) => [...lang.old, ...lang.levels]).map(Math.log10)) + .8
+const powerMax = Math.max(6, ...DATA.flatMap((lang) => lang.levels).map(Math.log10)) + .8
 const powerWidth = 92 / powerMax
 
 function drawSilhouette (lang) {
@@ -657,15 +650,11 @@ function drawSilhouette (lang) {
         )
     }
 
-    const drawShape = (levels, colour) => {
-        const widths = [0, ...levels.map((count) => Math.max(0, Math.log10(Math.max(count, 1))) * powerWidth)]
-        const right = widths.map((width, level) => `${centre + width},${toY(level)}`)
-        const left = widths.map((width, level) => `${centre - width},${toY(level)}`)
-        const points = [...right, ...left.reverse()].join(' ')
-        appendSvg(svg, 'polygon', { points, fill: colour, 'stroke-linejoin': 'round' })
-    }
-    drawShape(lang.old, getColour('--old'))
-    drawShape(lang.levels, getColour('--leaf'))
+    const widths = [0, ...lang.levels.map((count) => Math.max(0, Math.log10(Math.max(count, 1))) * powerWidth)]
+    const right = widths.map((width, level) => `${centre + width},${toY(level)}`)
+    const left = widths.map((width, level) => `${centre - width},${toY(level)}`)
+    const points = [...right, ...left.reverse()].join(' ')
+    appendSvg(svg, 'polygon', { points, fill: getColour('--leaf'), 'stroke-linejoin': 'round' })
 
     // a line that follows the pointer
     const marker = appendSvg(svg, 'line', {
@@ -678,19 +667,14 @@ function drawSilhouette (lang) {
     area.addEventListener('pointermove', (event) => {
         const box = svg.getBoundingClientRect()
         const y = (event.clientY - box.top) * silhouetteHeight / box.height
-        const level = clamp(Math.round((rowsBottom - y) / rowHeight), 1, lang.old.length)
+        const level = clamp(Math.round((rowsBottom - y) / rowHeight), 1, lang.levels.length)
 
         marker.setAttribute('y1', toY(level))
         marker.setAttribute('y2', toY(level))
         marker.setAttribute('visibility', 'visible')
 
-        const count = lang.levels[level - 1]
-        const unit = level === lang.levels.length ? ' table lookups' : ''
-        showTip([
-            `Level ${level}`,
-            `Original: about ${formatNumber(lang.old[level - 1])}`,
-            count ? `New: ${formatNumber(count)}${unit}` : 'New: already solved by the lookup',
-        ], event.clientX, event.clientY)
+        const unit = level === lang.levels.length ? 'table lookups' : 'branches'
+        showTip([`Level ${level}`, `${formatNumber(lang.levels[level - 1])} ${unit}`], event.clientX, event.clientY)
     })
     area.addEventListener('pointerleave', () => {
         marker.setAttribute('visibility', 'hidden')
@@ -706,12 +690,9 @@ function addTable () {
         table.append(row)
     }
 
-    addRow('th', ['Level', ...DATA.flatMap((lang) => [`${lang.name}, original`, 'new'])])
+    addRow('th', ['Level', ...DATA.map((lang) => lang.name)])
     for (let index = 0; index < levelCount; index++) {
-        addRow('td', [index + 1, ...DATA.flatMap(({ old, levels }) => [
-            old[index] ? `~${formatNumber(old[index])}` : '',
-            levels[index] ? levels[index].toLocaleString('en') : '',
-        ])])
+        addRow('td', [index + 1, ...DATA.map(({ levels }) => levels[index] ? levels[index].toLocaleString('en') : '')])
     }
 
     byId('table').append(table)

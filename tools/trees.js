@@ -16,16 +16,12 @@ const os = require('os')
 
 const { prepare } = require('../src/runner/common')
 const { getTuning, generateData, generateSource } = require('../node-fast')
-const { generateInput } = require('./tune')
 
 const execFileAsync = promisify(execFile)
 
 const compilingMax = 4 // at the same time, each of them needs about 400 MB
 const secondsMax = 30
-const samplingSeconds = 6
-const samplingRuns = 3
 const branchesMax = 15000 // per level; anything smaller than 1/15000 of the tree is drawn as leaves
-const fudge = 10 // same as in node-cpp.js
 
 const root = path.join(__dirname, '..')
 const threadCount = os.cpus().length
@@ -172,37 +168,27 @@ async function search (binaryPath, args) {
 
 async function build (language, directory) {
     const { alphabet, numerals } = require(`../languages/${language}`)
-    const prepared = prepare(alphabet, numerals, [], fudge)
+    const prepared = prepare(alphabet, numerals, [], 10) // the last one does not matter here, nothing is cut off
     const tuning = getTuning(language, prepared.letters)
 
     const searchPath = path.join(directory, language)
-    const inputPath = path.join(directory, `${language}.dat`)
 
     fs.writeFileSync(`${searchPath}.cpp`, addRecording(generateSource(generateData(prepared, tuning, threadCount))))
-    fs.writeFileSync(inputPath, generateInput(prepared))
     await compile(`${searchPath}.cpp`, searchPath)
 
-    return { language, order: tuning.order.join(''), searchPath, inputPath }
+    return { language, order: tuning.order.join(''), searchPath }
 }
 
-async function sampleOriginal (samplerPath, { inputPath }) {
-    const seeds = Array.from({ length: samplingRuns }, (_, index) => String(index + 1))
-    const outputs = await Promise.all(seeds.map((seed) => execFileAsync(samplerPath, [inputPath, seed, String(samplingSeconds)])))
-    const runs = outputs.map(({ stdout }) => parseNumbers(stdout))
-
-    return runs[0].map((_, level) => Number((runs.reduce((sum, run) => sum + run[level], 0) / samplingRuns).toPrecision(3)))
-}
-
-async function recordTree ({ language, order, searchPath }, old) {
+async function recordTree ({ language, order, searchPath }) {
     const levels = parseNumbers((await search(searchPath, []))[0])
     const total = levels.reduce((sum, count) => sum + count, 0)
 
     const [, ...lines] = await search(searchPath, [String(Math.max(2, Math.round(total / branchesMax)))])
-    return describeTree(language, order, levels, lines.map(parseNumbers), old)
+    return describeTree(language, order, levels, lines.map(parseNumbers))
 }
 
 // What the page needs to know about a tree
-function describeTree (language, order, levels, branches, old) {
+function describeTree (language, order, levels, branches) {
     const sumOf = (column) => branches.reduce((sum, branch) => branch[0] === 1 ? sum + branch[column] : sum, 0)
 
     return {
@@ -210,7 +196,6 @@ function describeTree (language, order, levels, branches, old) {
         order,
         total: levels.reduce((sum, count) => sum + count, 0),
         levels,
-        old,
         sols: sumOf(3),
         pure: sumOf(4),
         nodes: branches.map((branch) => branch.map((value) => value.toString(36)).join(',').replace(/(,0)+$/, '')).join(';'),
@@ -245,22 +230,17 @@ async function main () {
 
     try {
         console.log('compiling...')
-        const samplerPath = path.join(directory, 'original')
-        await compile(path.join(__dirname, 'trees-original.cpp'), samplerPath)
         const builds = []
         for (let i = 0; i < languages.length; i += compilingMax) {
             const batch = languages.slice(i, i + compilingMax)
             builds.push(...await Promise.all(batch.map((language) => build(language, directory))))
         }
 
-        console.log('sampling the original search...')
-        const olds = await Promise.all(builds.map((built) => sampleOriginal(samplerPath, built)))
-
         // one at a time, each of them uses all threads
         const trees = []
-        for (const [index, built] of builds.entries()) {
+        for (const built of builds) {
             try {
-                const tree = await recordTree(built, olds[index])
+                const tree = await recordTree(built)
                 console.log(`${built.language}: ${tree.total} nodes, ${tree.sols} reflexicons, ${tree.pure} without fillers`)
                 trees.push(tree)
             } catch (error) {
@@ -284,4 +264,4 @@ if (require.main === module) {
     main()
 }
 
-Object.assign(module.exports, { branchesMax, fudge, addRecording, parseNumbers, compile, sampleOriginal, describeTree, writePage })
+Object.assign(module.exports, { branchesMax, addRecording, parseNumbers, compile, describeTree, writePage })
