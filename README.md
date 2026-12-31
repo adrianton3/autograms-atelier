@@ -68,6 +68,43 @@ and estimating how large the search would get:
 node tools/tune.js romanian
 ```
 
+### Complete search with tables
+
+This one also finds everything, but it is faster:
+
+```
+node node-tables.js romanian && ./tables.out
+```
+
+After choosing the counts of a few letters it is known how many of each of those letters the remaining numerals still
+have to supply. All combinations that they are able to supply are listed in advance, in a table for every step of the
+search, so recognizing a dead end takes a single lookup. The Sega Genesis version below works in a similar way.
+
+| language | complete search | with tables |
+|----------|----------------:|------------:|
+| English  |             0.2 |        0.05 |
+| French   |             4.4 |         0.3 |
+| Italian  |            0.03 |        0.02 |
+| Latin    |             8.2 |         0.5 |
+| Romanian |             0.9 |         0.2 |
+
+These are seconds, on the same CPU and including the time it takes to make the tables.
+
+It can also look for whole sentences; `|` is where the list of letters goes:
+
+```
+node node-tables.js romanian "Fraza aceasta include|și" && ./tables.out
+```
+
+Every sentence is also tried with fillers: the solutions listed after `start 3` are the ones with 3 fillers added.
+
+The order of the letters matters here as well, but the best orders are different, so it comes with its own tuner. This
+one spends 60 seconds looking for a better order for the language that was compiled last:
+
+```
+./tables.out tune 60
+```
+
 ### Search trees
 
 Open `trees.html` in a browser to see what the complete search goes through, drawn as a tree for every language. Every

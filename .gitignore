@@ -4,3 +4,5 @@ a.out
 runner.cpp
 fast.out
 runner-fast.cpp
+tables.out
+runner-tables.cpp
