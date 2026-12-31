@@ -6,7 +6,8 @@
 
 		return ('A' <= char && char <= 'Z') ||
 			('a' <= char && char <= 'z') ||
-			(192 <= code && code < 592)
+			(192 <= code && code < 592) || // accented latin letters
+			(1024 <= code && code < 1280) // cyrillic
 	}
 
 	function getLettersAlphabetic (numerals) {

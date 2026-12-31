@@ -25,6 +25,7 @@ const tunings = {
     italian: 'voetrqunascdi',
     latin: 'pxeqsduinarvcmgto',
     romanian: 'zăcriuetpsașond',
+    russian: 'етодьаярвсишпцмкныч',
     spanish: 'storaevlcinyhduzq',
     turkish: 'liıasyrkdebtmonzuşçüö',
 }

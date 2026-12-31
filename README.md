@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, Esperanto, French, German, Italian, Latin, Romanian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
+Find autograms and reflexicons in English, Esperanto, French, German, Italian, Latin, Romanian, Russian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -53,6 +53,7 @@ already promised, or would supply too many of them
 | Italian   |           3 |               3 |    0.02 |
 | Latin     |           3 |               3 |     3.5 |
 | Romanian  |           1 |               1 |     0.5 |
+| Russian   |          15 |               5 |      16 |
 | Spanish   |           6 |               1 |     0.9 |
 | Turkish   |        1852 |              10 |     4.2 |
 
@@ -98,12 +99,13 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 | Italian   |            0.02 |        0.02 |
 | Latin     |             3.5 |         2.5 |
 | Romanian  |             0.5 |         0.2 |
+| Russian   |              16 |          24 |
 | Spanish   |             0.9 |         1.9 |
 | Turkish   |             4.2 |         1.3 |
 
 These are seconds, on the same CPU and including the time it takes to make the tables. Making them
-takes 1.1 seconds for Spanish, longer than its whole complete search. German is missing because it has too many letters
-for this: its tables would take many GB of memory, so use the complete search from above for it.
+takes 1.1 seconds for Spanish, longer than its whole complete search. German is missing: with the letter orders tried so far
+its tables would take many GB of memory, so use the complete search from above for it.
 
 It can also look for whole sentences; `|` is where the list of letters goes:
 
@@ -217,6 +219,14 @@ https://adrianton3.github.io/autograms/bench.html
 > Șase a-uri, cinci ă-uri, un â, un b, unsprezece c-uri, trei d-uri, nouăsprezece e-uri, un f, un g, un h, treizecișiunu i-uri, un î, un j, un k, un l, un m, douăzecișitrei n-uri, șase o-uri, șapte p-uri, un q, douăzecișitrei r-uri, cinci s-uri, opt ș-uri, nouă t-uri, un ț, patruzeci u-uri, un v, un w, un x, un y, șapte z-uri
 
 > Fraza aceasta include zece a-uri, opt ă-uri, unsprezece c-uri, șapte d-uri, douăzecișiunu e-uri, douăzecișinouă i-uri, șase n-uri, zece o-uri, șapte p-uri, douăzecișitrei r-uri, patru s-uri, opt ș-uri, nouă t-uri, treizeci u-uri, două f-uri, două l-uri și zece z-uri.
+
+#### Russian reflexicons
+
+> Пять п, пять т, пять ь, пять я
+
+> Шесть е, шесть с, шесть т, шесть ш, шесть ь
+
+> Восемь а, семь в, восемь д, десять е, пять и, пять м, три н, три о, четыре п, шесть р, семь с, тринадцать т, три ц, два ч, два ш, два ы, двенадцать ь, пять я
 
 #### Spanish reflexicon
 
