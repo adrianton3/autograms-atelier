@@ -22,9 +22,14 @@
 //   @:n = abcdeghijkopqtuvwyzåäö
 //
 // The other searches choose a count for every letter. How long that takes depends a lot on which letters go first, and
-// finding a good order takes longer than the search. This one chooses which numerals are used, from the highest one
-// down, and doesn't care which letter gets which: with all numerals chosen, every letter can be counted, and those
-// counts have to be exactly the chosen numerals.
+// finding a good order takes longer than the search. This one chooses which numerals are used and doesn't care which
+// letter gets which: with all numerals chosen, every letter can be counted, and those counts have to be exactly the
+// chosen numerals.
+//
+// Think of the numerals as sorted, the highest one first, so that each has a place. For every place it is known how low
+// and how high its numeral can be. From that follows how often each letter can appear, and from that again how low and how
+// high the numerals can be: the third highest numeral is the count of the letter with the third highest count. This goes
+// back and forth until nothing changes anymore. Then the numeral of one place is chosen, and it starts again.
 //
 // Before that it chooses how many entries like "one x" there are, and how many letters of each ending are used in the
 // others. Those endings always stay the same, no matter which numerals are chosen, so they are treated like the rest of
@@ -63,11 +68,9 @@
 // than any count can be.
 using Vec = __m256i;
 
-constexpr int lettersMax = 30;
+constexpr int lettersMax = 31;
 constexpr int numeralsMax = 250;
 constexpr int endingsMax = 16;
-constexpr int unusedLane = 31; // never a letter
-constexpr size_t suppliesMax = 1 << 24; // 1 GB
 
 const auto startTime = std::chrono::steady_clock::now();
 
@@ -223,55 +226,73 @@ void prepareLetters (const std::string& more) {
     moreLetters.assign(others.begin(), others.end());
 }
 
-// ---------------------------------------------------------------- what can still be supplied
+// ---------------------------------------------------------------- vectors
 
-// How often each letter is supplied by some number of numerals; `least` is 255 everywhere if there are no such numerals
-struct Supply { Vec least, most; };
+int at (const Vec& values, int index) { return reinterpret_cast<const uint8_t*>(&values)[index]; }
+void setAt (Vec& values, int index, int value) { reinterpret_cast<uint8_t*>(&values)[index] = value; }
 
-const Supply nothingPossible { _mm256_set1_epi8(-1), _mm256_setzero_si256() };
+// One bit for each byte
+uint32_t getEqual (Vec a, Vec b) { return _mm256_movemask_epi8(_mm256_cmpeq_epi8(a, b)); }
 
-bool isPossible (const Supply& supply) { return _mm256_extract_epi8(supply.least, unusedLane) == 0; }
+// Compares every byte with the one at its index ^ `distance`. The higher one of both goes to the lower index
+template<int distance>
+Vec sortStep (Vec values) {
+    struct Step { alignas(32) uint8_t others[32], isSecond[32]; };
+    static constexpr Step step = [] {
+        Step step {};
+        for (int i = 0; i < 32; i++) {
+            step.others[i] = (i ^ distance) % 16;
+            step.isSecond[i] = (i ^ distance) < i ? 255 : 0;
+        }
+        return step;
+    }();
 
-std::vector<Supply> supplies; // see getSupplies
-int balanceMin, balanceMax;   // sums of balances that are in the table
-
-// For numerals from 2 to `highest` with balances that add up to `balance`: [n] is what n of them supply
-Supply* getSupplies (int highest, int balance) {
-    const size_t row = static_cast<size_t>(highest) * (balanceMax - balanceMin + 1) + (balance - balanceMin);
-    return &supplies[row * (letterCount() + 1)];
+    auto others = _mm256_shuffle_epi8(values, _mm256_load_si256(reinterpret_cast<const Vec*>(step.others)));
+    if (distance >= 16) { others = _mm256_permute2x128_si256(others, others, 1); }
+    const auto isSecond = _mm256_load_si256(reinterpret_cast<const Vec*>(step.isSecond));
+    return _mm256_blendv_epi8(_mm256_max_epu8(values, others), _mm256_min_epu8(values, others), isSecond);
 }
 
-void prepareSupplies () {
-    const int entriesMax = letterCount();
-    balanceMin = std::min(0, entriesMax * *std::min_element(balances + 2, balances + numeralMax() + 1));
+template<int... distances>
+Vec sortSteps (Vec values) { return ((values = sortStep<distances>(values)), ...); }
 
-    // From some numeral on no balance is negative. The ones up to there can add up to at most entriesMax * balances[i].
-    // The ones after it only make a sum higher, and they are chosen first, so what is left to do can only be higher than
-    // that if it was from the start: because of the rest of the sentence, the endings and entries like "one x".
-    int lastNegative = 0;
-    for (int i = 2; i <= numeralMax(); i++) { if (balances[i] < 0) { lastNegative = i; } }
-    balanceMax = restLength - std::min(balances[1], 0) * (letterCount() + moreCount());
-    for (const auto& ending : endings) { balanceMax += ending.letterCount() * ending.length; }
-    for (int i = 2; i <= lastNegative; i++) { balanceMax = std::max(balanceMax, entriesMax * balances[i]); }
+// Highest first. This is a bitonic sorting network: it sorts pairs, then groups of 4, 8, 16 and 32
+Vec sort (Vec values) { return sortSteps<1, 3, 1, 7, 2, 1, 15, 4, 2, 1, 31, 8, 4, 2, 1>(values); }
 
-    const size_t size = static_cast<size_t>(numeralMax() + 1) * (balanceMax - balanceMin + 1) * (entriesMax + 1);
-    if (size > suppliesMax) { throw std::runtime_error("the numerals are too long, this would take too much memory"); }
-    supplies.assign(size, nothingPossible);
-    getSupplies(1, 0)[0] = { _mm256_setzero_si256(), _mm256_setzero_si256() };
+// ---------------------------------------------------------------- what can still be supplied
 
-    for (int i = 2; i <= numeralMax(); i++) {
-        std::copy(getSupplies(i - 1, balanceMin), getSupplies(i, balanceMin), getSupplies(i, balanceMin));
+// How often something contains each letter, and its balance
+struct Limits {
+    Vec least, most;
+    int balanceLeast, balanceMost;
 
-        const int from = std::max(balanceMin, balanceMin + balances[i]), to = std::min(balanceMax, balanceMax + balances[i]);
-        for (int n = 1; n <= entriesMax; n++) {
-            for (int balance = from; balance <= to; balance++) {
-                const auto& without = getSupplies(i, balance - balances[i])[n - 1];
-                if (!isPossible(without)) { continue; }
+    void add (const Limits& other) {
+        least = _mm256_adds_epu8(least, other.least);
+        most = _mm256_adds_epu8(most, other.most);
+        balanceLeast += other.balanceLeast;
+        balanceMost += other.balanceMost;
+    }
+};
 
-                auto& with = getSupplies(i, balance)[n];
-                with.least = _mm256_min_epu8(with.least, _mm256_adds_epu8(without.least, supplyOf(i)));
-                with.most = _mm256_max_epu8(with.most, _mm256_adds_epu8(without.most, supplyOf(i)));
-            }
+struct Range : Limits { int size; }; // see search
+
+Range ranges[numeralsMax + 1][numeralsMax + 1]; // [lowest][highest]: for any numeral between those two
+
+void prepareRanges () {
+    for (int low = 2; low <= numeralMax(); low++) {
+        Range range { { supplyOf(low), supplyOf(low), balances[low], balances[low] }, 0 };
+
+        for (int high = low; high <= numeralMax(); high++) {
+            range.least = _mm256_min_epu8(range.least, supplyOf(high));
+            range.most = _mm256_max_epu8(range.most, supplyOf(high));
+            range.balanceLeast = std::min(range.balanceLeast, balances[high]);
+            range.balanceMost = std::max(range.balanceMost, balances[high]);
+
+            int difference = 0;
+            for (int j = 0; j < letterCount(); j++) { difference += at(range.most, j) - at(range.least, j); }
+            range.size = 1000 * (high - low + 4) / (difference + 1);
+
+            ranges[low][high] = range;
         }
     }
 }
@@ -312,85 +333,95 @@ void output (const std::vector<int>& counts, int moreUsed) {
 
 // ---------------------------------------------------------------- search
 
+// The numerals of all entries that are not like "one x" have a place, the highest one is first
 struct State {
-    Vec supplied;       // how often each letter appears in the rest of the sentence, the endings and the chosen numerals
-    int balance;        // what the balances of the numerals that are still to be chosen have to add up to
-    int left;           // how many of them there are
-    int fillerCount;    // the number of entries like "one x"
-    int chosenCount;
-    uint8_t chosen[32]; // the numerals of all other entries, the highest one first
+    Vec low, high;   // the lowest and the highest numeral for each place; 0 where there is no place anymore
+    uint32_t open;   // the places that can still have different numerals, one bit for each
+    Vec supplied;    // how often each letter appears in the rest of the sentence, the endings and the other numerals
+    int balance;     // what the balances of the numerals in the open places have to add up to
+    int placeCount;
+    int fillerCount; // the number of entries like "one x"
     uint8_t usedCounts[endingsMax]; // how many of the letters with each ending are used, without fillers
 };
 
-// Which letters appear at least this many times? One bit for each
-uint32_t getAtLeast (Vec supplied, int count) {
-    return _mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_max_epu8(supplied, _mm256_set1_epi8(count)), supplied));
+const Range& getRange (const State& state, int place) { return ranges[at(state.low, place)][at(state.high, place)]; }
+
+// What all of it supplies together if only these places are still open
+Limits getLimits (const State& state, uint32_t open) {
+    Limits limits { state.supplied, state.supplied, 0, 0 };
+    for (auto rest = open; rest; rest &= rest - 1) { limits.add(getRange(state, std::countr_zero(rest))); }
+    return limits;
 }
 
-// Can this still turn out right with numerals up to `highest`?
-bool isPromising (const State& state, int highest) {
-    if (state.balance < balanceMin || state.balance > balanceMax) { return false; }
+// The count of each letter is one higher than how often it is supplied, for the entry itself
+Vec getCounts (Vec supplied) {
+    const auto isUnused = _mm256_cmpeq_epi8(supplied, _mm256_setzero_si256());
+    return _mm256_andnot_si256(isUnused, _mm256_adds_epu8(supplied, _mm256_set1_epi8(1)));
+}
 
-    const auto& left = getSupplies(highest, state.balance)[state.left];
-    if (!isPossible(left)) { return false; }
+// The numerals have to be the same as the counts, and both are sorted. Returns false if a place has no numerals left
+bool compareWithCounts (State& state, Vec least, Vec most) {
+    state.low = _mm256_max_epu8(state.low, sort(getCounts(least)));
+    state.high = _mm256_min_epu8(state.high, sort(getCounts(most)));
+    return !~getEqual(_mm256_max_epu8(state.low, state.high), state.high);
+}
 
-    // Each letter appears between `least` and `most` times in the end. Its count is one higher, for the entry itself.
-    const auto least = _mm256_adds_epu8(state.supplied, left.least);
-    const auto most = _mm256_adds_epu8(state.supplied, left.most);
-
-    // the right number of letters is used
-    const auto isUsed = getAtLeast(least, 1), canBeUsed = getAtLeast(most, 1);
-    for (size_t k = 0; k < endings.size(); k++) {
-        if (std::popcount(isUsed & endings[k].mask) > state.usedCounts[k]) { return false; }
-        if (std::popcount(canBeUsed & endings[k].mask) < state.usedCounts[k]) { return false; }
-    }
-
-    // from now on there won't be any numerals above the highest one
-    const auto above = getAtLeast(least, highest);
-    if (std::popcount(above) > state.chosenCount) { return false; }
-
-    const auto& chosen = state.chosen;
-    for (int i = 0; i < state.chosenCount; i++) {
-        // not more letters with a higher count than there are higher numerals
-        const bool isFirst = i == 0 || chosen[i] != chosen[i - 1];
-        if (isFirst && std::popcount(getAtLeast(least, chosen[i])) > i) { return false; }
-
-        // and enough letters that can get as far as this one
-        const bool isLast = i == state.chosenCount - 1 || chosen[i] != chosen[i + 1];
-        if (isLast && std::popcount(getAtLeast(most, chosen[i] - 1)) <= i) { return false; }
-    }
-
-    // letters that end up above the highest one have to end up at one of those that are chosen already
-    if (above) {
-        alignas(32) uint8_t from[32], to[32];
-        _mm256_store_si256(reinterpret_cast<Vec*>(from), least);
-        _mm256_store_si256(reinterpret_cast<Vec*>(to), most);
-
-        for (auto rest = above; rest; rest &= rest - 1) {
-            const int j = std::countr_zero(rest);
-            if (std::none_of(chosen, chosen + state.chosenCount, [&] (int numeral) { return from[j] < numeral && numeral <= to[j] + 1; })) { return false; }
+// Finds out how low and how high the numerals can be. Returns false if this can't turn out right anymore
+bool narrow (State& state) {
+    while (true) {
+        const auto settled = state.open & getEqual(state.low, state.high);
+        for (auto rest = settled; rest; rest &= rest - 1) {
+            const int numeral = at(state.low, std::countr_zero(rest));
+            state.supplied = _mm256_adds_epu8(state.supplied, supplyOf(numeral));
+            state.balance -= balances[numeral];
         }
-    }
+        state.open ^= settled;
 
-    return true;
+        const auto limits = getLimits(state, state.open);
+        if (state.balance < limits.balanceLeast || state.balance > limits.balanceMost) { return false; }
+
+        // the right number of letters is used
+        const auto isUsed = ~getEqual(limits.least, _mm256_setzero_si256()), canBeUsed = ~getEqual(limits.most, _mm256_setzero_si256());
+        for (size_t k = 0; k < endings.size(); k++) {
+            if (std::popcount(isUsed & endings[k].mask) > state.usedCounts[k]) { return false; }
+            if (std::popcount(canBeUsed & endings[k].mask) < state.usedCounts[k]) { return false; }
+        }
+
+        const auto before = state;
+        if (!compareWithCounts(state, limits.least, limits.most)) { return false; }
+
+        // the balance of each numeral has to make up for the others
+        for (auto rest = state.open; rest; rest &= rest - 1) {
+            const int place = std::countr_zero(rest);
+            const auto& range = getRange(before, place);
+            const int from = state.balance - (limits.balanceMost - range.balanceMost);
+            const int to = state.balance - (limits.balanceLeast - range.balanceLeast);
+            if (from <= range.balanceLeast && range.balanceMost <= to) { continue; }
+
+            const auto fits = [&] (int numeral) { return from <= balances[numeral] && balances[numeral] <= to; };
+            int low = at(state.low, place), high = at(state.high, place);
+            while (low <= high && !fits(low)) { low++; }
+            while (low <= high && !fits(high)) { high--; }
+            if (low > high) { return false; }
+            setAt(state.low, place, low);
+            setAt(state.high, place, high);
+        }
+
+        if (!~(getEqual(state.low, before.low) & getEqual(state.high, before.high))) { return true; }
+    }
 }
 
-// All numerals are chosen: do the letters appear that many times? Every selection of fillers is a solution, since those
+// All numerals are chosen and they are the same as the counts. Every selection of fillers is a solution, since those
 // letters don't appear anywhere else. `moreLetters` can be a lot of letters, so for them only the first selection is
 // written, not the ones with other letters instead.
 void finish (const State& state) {
-    if (state.chosenCount + state.fillerCount == 0) { return; }
+    if (state.placeCount + state.fillerCount == 0) { return; }
 
-    alignas(32) uint8_t supplied[32];
-    _mm256_store_si256(reinterpret_cast<Vec*>(supplied), state.supplied);
-
-    std::vector<int> counts, sorted, unused;
+    std::vector<int> counts, unused;
     for (int j = 0; j < letterCount(); j++) {
-        counts.push_back(supplied[j] > 0 ? supplied[j] + 1 : 0);
-        if (supplied[j] > 0) { sorted.push_back(counts[j]); } else { unused.push_back(j); }
+        counts.push_back(at(getCounts(state.supplied), j));
+        if (counts[j] == 0) { unused.push_back(j); }
     }
-    std::sort(sorted.rbegin(), sorted.rend());
-    if (!std::equal(sorted.begin(), sorted.end(), state.chosen, state.chosen + state.chosenCount)) { return; }
 
     const int unusedCount = unused.size();
     for (int moreUsed = std::max(0, state.fillerCount - unusedCount); moreUsed <= std::min(state.fillerCount, moreCount()); moreUsed++) {
@@ -403,20 +434,38 @@ void finish (const State& state) {
     }
 }
 
-// Chooses the remaining numerals; calls callback(state) instead of going on once there are `depth` of them
+// Chooses the numerals of the open places; calls callback(state) instead of going on once `depth` of them are chosen
 template<typename T>
 void search (const State& state, int depth, const T& callback) {
-    if (state.left == 0) { return finish(state); }
-    if (state.chosenCount == depth) { return callback(state); }
+    if (!state.open) { return finish(state); }
+    if (depth == 0) { return callback(state); }
 
-    const int highest = state.chosenCount > 0 ? state.chosen[state.chosenCount - 1] : numeralMax();
-    for (int numeral = highest; numeral >= 2; numeral--) {
+    // The next place is one with few numerals left, but they should also tell a lot: if they contain very different letters
+    // then choosing one narrows down the others more.
+    int best = std::countr_zero(state.open);
+    for (auto rest = state.open; rest; rest &= rest - 1) {
+        const int place = std::countr_zero(rest);
+        if (getRange(state, place).size < getRange(state, best).size) { best = place; }
+    }
+    const auto others = getLimits(state, state.open ^ uint32_t { 1 } << best);
+
+    alignas(32) static constexpr uint8_t places[32] {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+    };
+    const auto place = _mm256_load_si256(reinterpret_cast<const Vec*>(places));
+    const auto isBefore = _mm256_cmpgt_epi8(_mm256_set1_epi8(best), place), isAfter = _mm256_cmpgt_epi8(place, _mm256_set1_epi8(best));
+
+    for (int numeral = at(state.high, best); numeral >= at(state.low, best); numeral--) {
+        // most numerals don't fit, and for that it is enough to look at the others once
+        const int balance = state.balance - balances[numeral];
+        if (balance < others.balanceLeast || balance > others.balanceMost) { continue; }
+
+        // those before it can't be lower and those after it can't be higher
         State next = state;
-        next.supplied = _mm256_adds_epu8(state.supplied, supplyOf(numeral));
-        next.balance -= balances[numeral];
-        next.left--;
-        next.chosen[next.chosenCount++] = numeral;
-        if (isPromising(next, numeral)) { search(next, depth, callback); }
+        next.low = _mm256_max_epu8(state.low, _mm256_andnot_si256(isAfter, _mm256_set1_epi8(numeral)));
+        next.high = _mm256_min_epu8(state.high, _mm256_or_si256(isBefore, _mm256_set1_epi8(numeral)));
+        const auto least = _mm256_adds_epu8(others.least, supplyOf(numeral)), most = _mm256_adds_epu8(others.most, supplyOf(numeral));
+        if (compareWithCounts(next, least, most) && narrow(next)) { search(next, depth - 1, callback); }
     }
 }
 
@@ -424,8 +473,15 @@ void search (const State& state, int depth, const T& callback) {
 template<typename T>
 void chooseUsed (State state, size_t index, const T& callback) {
     if (index == endings.size()) {
-        const int unusedCount = letterCount() - state.left;
-        if (state.fillerCount <= unusedCount + moreCount() && isPromising(state, numeralMax())) { callback(state); }
+        const int unusedCount = letterCount() - state.placeCount;
+        if (state.fillerCount > unusedCount + moreCount()) { return; }
+
+        for (int place = 0; place < state.placeCount; place++) {
+            setAt(state.low, place, 2);
+            setAt(state.high, place, numeralMax());
+        }
+        state.open = (uint32_t { 1 } << state.placeCount) - 1;
+        if (narrow(state)) { callback(state); }
         return;
     }
 
@@ -434,7 +490,7 @@ void chooseUsed (State state, size_t index, const T& callback) {
         chooseUsed(state, index + 1, callback);
         state.supplied = _mm256_adds_epu8(state.supplied, endings[index].supply);
         state.balance += endings[index].length;
-        state.left++;
+        state.placeCount++;
     }
 }
 
@@ -478,7 +534,7 @@ int main (int argc, char** argv) {
         readNumerals(argv[1]);
         if (argc > 2) { readSentence(argv[2]); }
         prepareLetters(argc > 3 ? argv[3] : "");
-        prepareSupplies();
+        prepareRanges();
         run();
     } catch (const std::exception& error) {
         std::cerr << error.what() << std::endl;

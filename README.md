@@ -142,22 +142,26 @@ The languages from above can be searched as well:
 ```
 
 Instead of choosing a count for one letter after another, it chooses how many entries there are, how many of them are like
-"one x", and then the numerals of the others, from the highest one down. Which letter gets which numeral follows from that: once all numerals are chosen the letters in them can be counted, and
-the counts have to be exactly the chosen numerals. A small table, made in a few milliseconds, tells how many of
-each letter the numerals that are still to be chosen can supply, so most dead ends are noticed early.
+"one x", and then the numerals of the others. Which letter gets which numeral follows from that: once all numerals are
+chosen the letters in them can be counted, and the counts have to be exactly the chosen numerals.
+
+It works a bit like solving a sudoku. Sorted from the highest to the lowest, every numeral has a place, and for every place
+there is a lowest and a highest numeral that it can still have. Those tell how often each letter can appear, and that
+tells again which numerals are possible. Only when nothing follows from that anymore it has to try something: all numerals
+for one place, preferably one with few of them left.
 
 | language  | best of the two above | by numeral |
 |-----------|----------------------:|-----------:|
-| Danish    |                  0.04 |       0.02 |
-| English   |                  0.05 |       0.01 |
-| Esperanto |                  0.03 |      0.005 |
+| Danish    |                  0.04 |       0.01 |
+| English   |                  0.05 |      0.007 |
+| Esperanto |                  0.03 |      0.003 |
 | French    |                   0.3 |       0.03 |
 | German    |                    11 |       0.06 |
-| Italian   |                  0.02 |      0.004 |
-| Latin     |                   2.5 |       0.04 |
-| Romanian  |                   0.2 |       0.08 |
-| Russian   |                    16 |        0.1 |
-| Spanish   |                   0.9 |        0.6 |
+| Italian   |                  0.02 |      0.002 |
+| Latin     |                   2.5 |       0.03 |
+| Romanian  |                   0.2 |       0.04 |
+| Russian   |                    16 |       0.03 |
+| Spanish   |                   0.9 |        0.3 |
 | Turkish   |                   1.3 |       0.03 |
 
 These are seconds, on the same CPU and with 16 threads. It can only find counts that are in the file.
@@ -174,11 +178,11 @@ The second one also uses letters that are neither in the numerals nor in the res
 
 | sentence, with the whole alphabet | with tables | by numeral |
 |-----------------------------------|------------:|-----------:|
-| Danish: Denne sætning indeholder  |          10 |        0.2 |
-| English: This pangram contains    |         0.4 |        1.3 |
+| Danish: Denne sætning indeholder  |          10 |       0.05 |
+| English: This pangram contains    |         0.4 |        0.1 |
 | French: Cette phrase contient     |         2.1 |        0.1 |
-| Italian: Questa frase contiene    |         0.1 |       0.04 |
-| Romanian: Fraza aceasta include   |         3.7 |         38 |
+| Italian: Questa frase contiene    |         0.1 |       0.02 |
+| Romanian: Fraza aceasta include   |         3.7 |        1.1 |
 
 In some languages the ending depends on the letter that is counted, like "två i:n" but "två f" in Swedish. Then the
 endings go in the file as well, with the letters that have them:
@@ -208,9 +212,9 @@ It works like the first complete search but it only finds reflexicons, not whole
 
 | language | reflexicons | without fillers | seconds | by numeral |
 |----------|------------:|----------------:|--------:|-----------:|
-| Dutch    |           8 |               3 |     1.2 |       0.02 |
-| Finnish  |           2 |               1 |     330 |          9 |
-| Swedish  |          73 |               1 |     0.4 |       0.02 |
+| Dutch    |           8 |               3 |     1.2 |       0.01 |
+| Finnish  |           2 |               1 |     330 |          8 |
+| Swedish  |          73 |               1 |     0.4 |       0.01 |
 
 The Swedish one without fillers is the one that was already known, see below; now it is certain that it is the only one.
 
