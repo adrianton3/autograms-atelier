@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search trees of the reflexicons</title>
+<style>
+:root {
+    color-scheme: light;
+    --page: #f6f6f3;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink2: #5f5f5f;
+    --line: #e4e4df;
+    --wood: #6b5646;
+    --leaf: #008a17;
+    --fruit: #6a4ce2;
+    --old: #c9c9c4;
+    --focus: #257de0;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --page: #111111;
+        --surface: #191919;
+        --ink: #efefef;
+        --ink2: #a3a3a3;
+        --line: #2e2e2e;
+        --wood: #a88e79;
+        --leaf: #0aac23;
+        --fruit: #9887ef;
+        --old: #4a4a4a;
+        --focus: #338ced;
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -.01em; }
+h2 { font-size: 19px; margin: 44px 0 6px; }
+p { margin: 0 0 12px; max-width: 72ch; color: var(--ink2); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* the small trees at the top */
+.pick {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin: 20px 0 10px;
+}
+
+.pick button {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0;
+    max-width: 360px;
+    padding: 8px 10px 10px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.pick button[aria-pressed=true] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.pick canvas { width: 100%; aspect-ratio: 1/.86; display: block; }
+.pick b { display: block; }
+.pick span { color: var(--ink2); font-size: 13px; }
+
+/* the large tree */
+.card {
+    position: relative;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+#big { width: 100%; aspect-ratio: 1/.72; display: block; border-radius: 6px; }
+#how { font-size: 13px; margin-top: 10px; }
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    padding: 10px 2px 0;
+    font-size: 13px;
+    color: var(--ink2);
+}
+
+.legend i { display: inline-block; vertical-align: middle; margin-right: 7px; }
+
+#tip {
+    position: fixed;
+    z-index: 5;
+    visibility: hidden;
+    pointer-events: none;
+    max-width: 300px;
+    padding: 8px 11px;
+    font-size: 13px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / .16);
+}
+
+#tip b { font-size: 15px; display: block; }
+#tip div { color: var(--ink2); }
+
+/* the widths per level */
+.sil { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.sil .card { max-width: 360px; padding: 10px 8px 8px; }
+.sil svg { width: 100%; display: block; }
+.sil text { fill: var(--ink2); font-size: 11px; }
+.sil b { padding-left: 4px; }
+
+details { margin-top: 14px; }
+summary { cursor: pointer; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 3px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+
+@media (max-width: 760px) {
+    #big { aspect-ratio: 1/.95; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Search trees of the reflexicons</h1>
+<p>Every fork is a choice: how many times does the next letter appear? Low counts branch to the left, high counts to
+the right. These trees come from complete searches, so the size of every branch is exact; only the way they are bent
+and spread out is artistic freedom.</p>
+
+<div class="pick" id="pick"></div>
+
+<div class="card">
+<canvas id="big" tabindex="0" role="img" aria-describedby="how"></canvas>
+<div class="legend">
+<span><i style="width:22px;height:6px;border-radius:3px;background:var(--wood)"></i>Branch: its cross-section matches the nodes it carries</span>
+<span><i style="width:9px;height:6px;border-radius:50%;background:var(--leaf)"></i><span id="leafkey"></span></span>
+<span><i style="width:10px;height:10px;border-radius:50%;background:var(--fruit)"></i>Reflexicon, and the branches leading to it</span>
+</div>
+</div>
+<p id="how">Point at a branch to see the choices that lead there. With the keyboard: focus the tree and use the arrow keys.</p>
+
+<h2>How wide each tree gets</h2>
+<p>The trees from root (bottom) to top, one level per letter. The width shows the number of branches on a logarithmic
+scale: each gridline is 1,000 times more than the one before. The original search is estimated by random sampling; the
+new one is counted exactly.</p>
+<div class="legend" style="padding:0 0 12px">
+<span><i style="width:14px;height:12px;border-radius:3px;background:var(--old)"></i>Original search, fudge 10 (estimated)</span>
+<span><i style="width:14px;height:12px;border-radius:3px;background:var(--leaf)"></i>New search, no fudge (exact)</span>
+</div>
+<div class="sil" id="sil"></div>
+<details><summary>All numbers as a table</summary><div class="scroll" id="table"></div></details>
+</main>
+<div id="tip"></div>
+
+<script>
+'use strict'
+
+// Filled in by trees.js, one entry per language:
+//   name, order: the letters in the order they are searched
+//   total, levels: number of nodes in the whole tree and on every level
+//   old: the same for the original search (estimated)
+//   sols: number of reflexicons
+//   nodes: the branches as "depth,count,size,reflexicons;..." in base 36, parents before their children
+const DATA = /*DATA*/;
+
+const leafCount = 14000 // per tree
+const levelCount = Math.max(...DATA.map((lang) => lang.old.length))
+
+// ---------------------------------------------------------------- helpers
+
+const byId = (id) => document.getElementById(id)
+const sum = (values) => values.reduce((a, b) => a + b, 0)
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
+const atOrLast = (values, index) => values[Math.min(index, values.length - 1)]
+const getColour = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+const toSuperscript = (number) => String(number).replace(/./g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit])
+
+// 1234567 becomes "1.23 million"
+function formatNumber (value) {
+    const units = [[1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]
+
+    if (value >= 1e4) {
+        const [unit, name] = units.find(([unit]) => value >= unit * .9995)
+        return `${(value / unit).toPrecision(3).replace(/\.0+$|(\.\d*?)0+$/, '$1')} ${name}`
+    }
+
+    return Math.round(value).toLocaleString('en')
+}
+
+const formatReflexicons = (count) => `${count.toLocaleString('en')} reflexicon${count > 1 ? 's' : ''}`
+
+// Always gives the same sequence of numbers, so a tree looks the same every time (this is known as mulberry32)
+function makeRandom (seed) {
+    return () => {
+        seed = seed + 0x6D2B79F5 | 0
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed)
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+        return ((t ^ t >>> 14) >>> 0) / 4294967296
+    }
+}
+
+function makeElement (tag, text = '') {
+    const element = document.createElement(tag)
+    element.textContent = text
+    return element
+}
+
+function appendSvg (parent, tag, attributes, text = '') {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    for (const name in attributes) { element.setAttribute(name, attributes[name]) }
+    element.textContent = text
+    parent.append(element)
+    return element
+}
+
+// ---------------------------------------------------------------- growing a tree
+
+// How long and how spread out the branches are, by depth. The trunk is as long as the first number
+const lengths = [1.15, .8, .62, .5, .42, .36, .31, .27, .24, .21, .19, .17, .15, .14, .13]
+const spreads = [2.7, 1.75, 1.45, 1.25, 1.1, 1, .95, .9, .85, .8, .8, .8, .8, .8, .8]
+const trunkLength = 1.25
+const leaning = .75 // 0: branches are spread evenly, 1: the angle only depends on the count
+
+function parseNodes (lang) {
+    const root = { depth: 0, kids: [], sols: lang.sols, x: 0, y: 0, x0: 0, y0: trunkLength, angle: 0 }
+    const list = [root]
+    const path = [root]
+
+    for (const row of lang.nodes.split(';')) {
+        const [depth, count, size, sols] = row.split(',').map((part) => part ? parseInt(part, 36) : 0)
+        const parent = path[depth - 1]
+        const node = { depth, count, size, sols, parent, kids: [] }
+
+        parent.kids.push(node)
+        path[depth] = node
+        path.length = depth + 1
+        list.push(node)
+    }
+
+    root.size = sum(root.kids.map((kid) => kid.size))
+    return list
+}
+
+// The typical counts on every level: a branch leans to the right if its count is high for that letter
+function getCountRanges (list) {
+    return Array.from({ length: levelCount + 1 }, (_, depth) => {
+        const level = list.filter((node) => node.depth === depth && depth > 0)
+        const total = sum(level.map((node) => node.size)) || 1
+
+        const counts = level.map((node) => node.count)
+        const middle = (Math.min(...counts) + Math.max(...counts)) / 2
+
+        // tiny branches don't matter here, there may be a few that are far away from the others
+        const common = level.filter((node) => node.size > total / 2000)
+        return { middle, width: Math.max(1, ...common.map((node) => Math.abs(node.count - middle))) }
+    })
+}
+
+// Every branch goes from (x0, y0) to (x, y). An angle of 0 points straight up
+function placeKids (node, ranges, random) {
+    const weights = node.kids.map((kid) => Math.sqrt(kid.size))
+    const total = sum(weights)
+    const heaviest = Math.max(...weights)
+    const spread = atOrLast(spreads, node.depth) * Math.min(1, .35 + node.kids.length / 9)
+
+    let before = 0
+    node.kids.forEach((kid, index) => {
+        const weight = weights[index]
+        const range = ranges[kid.depth]
+
+        const even = (before + weight / 2) / total - .5
+        const byCount = clamp((kid.count - range.middle) / range.width, -1, 1) / 2
+        const position = even * (1 - leaning) + byCount * leaning
+        before += weight
+
+        kid.angle = node.angle * .93 + position * spread + (random() - .5) * .16
+
+        const thickness = .5 + .5 * Math.sqrt(weight / heaviest)
+        const length = atOrLast(lengths, node.depth) * thickness * (.85 + random() * .3)
+
+        kid.x0 = node.x
+        kid.y0 = node.y
+        kid.x = node.x + Math.sin(kid.angle) * length
+        kid.y = node.y - Math.cos(kid.angle) * length
+
+        placeKids(kid, ranges, random)
+    })
+}
+
+// Whatever is too small to be drawn as a branch turns into leaves, one of them for every `nodesPerLeaf` nodes
+function placeLeaves (list, nodesPerLeaf, random) {
+    const leaves = []
+    let pending = 0
+
+    for (const node of list) {
+        if (node.depth === 0) { continue }
+
+        pending += (node.size - sum(node.kids.map((kid) => kid.size))) / nodesPerLeaf
+        const reach = .06 + .5 * atOrLast(lengths, node.depth)
+
+        for (; pending >= 1; pending--) {
+            const angle = node.angle + (random() + random() - 1) * 1.5
+            const distance = reach * Math.sqrt(random())
+            leaves.push({
+                x: node.x + Math.sin(angle) * distance,
+                y: node.y - Math.cos(angle) * distance,
+                turn: random() * 3.14,
+                shade: random(),
+            })
+        }
+    }
+
+    return leaves
+}
+
+function growTree (lang) {
+    const random = makeRandom(7)
+
+    lang.list = parseNodes(lang)
+    lang.root = lang.list[0]
+    placeKids(lang.root, getCountRanges(lang.list), random)
+
+    lang.nodesPerLeaf = lang.root.size / leafCount
+    lang.leaves = placeLeaves(lang.list, lang.nodesPerLeaf, random)
+
+    const xs = [...lang.leaves, ...lang.list].map(({ x }) => x)
+    const ys = [...lang.leaves, ...lang.list].map(({ y }) => y)
+    lang.box = {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(trunkLength, ...ys),
+    }
+}
+
+// ---------------------------------------------------------------- drawing a tree
+
+function drawTree (canvas, lang, picked) {
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    const isLarge = width > 400
+
+    const ratio = window.devicePixelRatio || 1
+    canvas.width = width * ratio
+    canvas.height = height * ratio
+
+    const context = canvas.getContext('2d')
+    context.scale(ratio, ratio)
+    context.lineCap = 'round'
+
+    const { left, right, top, bottom } = lang.box
+    const padding = isLarge ? 22 : 4
+    const foot = bottom > trunkLength ? padding / 2 + 2 : 0 // room for branches that hang lower than the trunk
+    const scale = Math.min((width - 2 * padding) / (right - left), (height - padding - foot) / (bottom - top))
+    const toX = (x) => x * scale + width / 2 - scale * (left + right) / 2
+    const toY = (y) => y * scale + height - foot - scale * bottom
+
+    const getThickness = (node) => Math.max(isLarge ? .5 : .25, scale * .2 * Math.sqrt(node.size / lang.root.size))
+
+    const drawBranch = (node, colour, thickness) => {
+        // start in the same direction as the parent, so that there is no kink
+        const angle = node.parent ? node.parent.angle : 0
+        const bend = Math.hypot(node.x - node.x0, node.y - node.y0) * .45
+
+        context.strokeStyle = colour
+        context.lineWidth = thickness
+        context.beginPath()
+        context.moveTo(toX(node.x0), toY(node.y0))
+        context.quadraticCurveTo(
+            toX(node.x0 + Math.sin(angle) * bend),
+            toY(node.y0 - Math.cos(angle) * bend),
+            toX(node.x),
+            toY(node.y),
+        )
+        context.stroke()
+    }
+
+    const drawDot = (node, colour, radius) => {
+        context.fillStyle = colour
+        context.beginPath()
+        context.arc(toX(node.x), toY(node.y), radius, 0, 2 * Math.PI)
+        context.fill()
+    }
+
+    const drawLeaf = ({ x, y, turn, shade }) => {
+        const size = Math.max(.55, scale * .013)
+        context.globalAlpha = .3 + .5 * shade
+        context.beginPath()
+        context.ellipse(toX(x), toY(y), size * 1.35, size * .7, turn, 0, 2 * Math.PI)
+        context.fill()
+    }
+
+    const wood = getColour('--wood')
+    lang.list.forEach((node) => { drawBranch(node, wood, getThickness(node)) })
+
+    context.fillStyle = getColour('--leaf')
+    lang.leaves.forEach(drawLeaf)
+    context.globalAlpha = 1
+
+    // the reflexicons and the way to them
+    const fruit = getColour('--fruit')
+    const surface = getColour('--surface')
+    const winners = lang.list.filter((node) => node.sols > 0 && node.depth > 0)
+    const ends = winners.filter((node) => !node.kids.some((kid) => kid.sols > 0))
+    const radius = (isLarge ? 5.5 : 2.4) * (ends.length > 60 ? .5 : 1)
+
+    winners.forEach((node) => {
+        drawBranch(node, fruit, Math.max(isLarge ? 1.1 : .6, Math.min(getThickness(node) * .35, 4)))
+    })
+    ends.forEach((node) => {
+        drawDot(node, surface, radius + (isLarge ? 1.4 : .6))
+        drawDot(node, fruit, radius)
+    })
+
+    for (let node = picked; node; node = node.parent) {
+        drawBranch(node, getColour('--ink'), clamp(getThickness(node) * .4, 2.2, 5))
+    }
+
+    lang.toScreen = (node) => ({
+        x: toX(node.x),
+        y: toY(node.y),
+        middleX: toX((node.x + node.x0) / 2),
+        middleY: toY((node.y + node.y0) / 2),
+    })
+}
+
+// ---------------------------------------------------------------- the small box next to the pointer
+
+const tip = byId('tip')
+
+function showTip ([title, ...lines], x, y) {
+    tip.replaceChildren(makeElement('b', title), ...lines.map((line) => makeElement('div', line)))
+
+    const { width, height } = tip.getBoundingClientRect()
+    const isTooLow = y + height + 24 > innerHeight
+    tip.style.left = `${clamp(x + 14, 8, innerWidth - width - 8)}px`
+    tip.style.top = `${isTooLow ? y - height - 12 : y + 14}px`
+    tip.style.visibility = 'visible'
+}
+
+function hideTip () {
+    tip.style.visibility = 'hidden'
+}
+
+// ---------------------------------------------------------------- the large tree
+
+const big = byId('big')
+
+let current = DATA.find((lang) => lang.name === 'Romanian') || DATA[0]
+let picked = null
+
+function describe (node) {
+    const title = `${formatNumber(node.size)} nodes`
+    if (node.depth === 0) { return [title, 'The whole tree'] }
+
+    const letters = [...current.order]
+    const choices = []
+    for (let step = node; step.depth > 0; step = step.parent) {
+        choices.unshift(`${letters[step.depth - 1]} × ${step.count}`)
+    }
+
+    const share = node.size / current.root.size * 100
+    const lines = [`${share < .01 ? 'less than 0.01' : share.toPrecision(2)}% of the tree`, choices.join(', ')]
+    if (node.sols > 0) { lines.push(`Leads to ${formatReflexicons(node.sols)}`) }
+
+    return [title, ...lines]
+}
+
+// Without a pointer (x and y) the description is shown next to the branch
+function pick (node, x, y) {
+    if (node !== picked) {
+        picked = node
+        drawTree(big, current, picked)
+    }
+
+    if (!node) {
+        hideTip()
+        return
+    }
+
+    if (x == null) {
+        const box = big.getBoundingClientRect()
+        const position = current.toScreen(node)
+        x = box.left + position.x
+        y = box.top + position.y
+    }
+
+    showTip(describe(node), x, y)
+}
+
+function findClosest (x, y) {
+    let closest = null
+    let closestSquared = 18 ** 2 // anything further away than this does not count
+
+    for (const node of current.list) {
+        const position = current.toScreen(node)
+        const squared = Math.min(
+            (position.x - x) ** 2 + (position.y - y) ** 2,
+            (position.middleX - x) ** 2 + (position.middleY - y) ** 2,
+        )
+        if (squared < closestSquared) {
+            closest = node
+            closestSquared = squared
+        }
+    }
+
+    return closest
+}
+
+function moveWithKeyboard (event) {
+    if (event.key === 'Escape') { pick(null) }
+    if (!event.key.startsWith('Arrow')) { return }
+    event.preventDefault()
+
+    const node = picked || current.root
+    const siblings = node.parent ? node.parent.kids : [node]
+    const index = siblings.indexOf(node)
+
+    const next = {
+        ArrowUp: node.kids.reduce((a, b) => a && a.size >= b.size ? a : b, null), // the largest one
+        ArrowDown: node.parent,
+        ArrowLeft: siblings[index - 1],
+        ArrowRight: siblings[index + 1],
+    }[event.key]
+
+    pick(next || node)
+}
+
+function showLanguage (lang) {
+    current = lang
+    picked = null
+    hideTip()
+
+    document.querySelectorAll('.pick button').forEach((button) => {
+        button.setAttribute('aria-pressed', button.dataset.name === lang.name)
+    })
+    big.setAttribute(
+        'aria-label',
+        `Search tree for ${lang.name}: ${formatNumber(lang.total)} nodes, ${lang.sols} reflexicons`,
+    )
+    byId('leafkey').textContent = `Leaf: about ${formatNumber(lang.nodesPerLeaf)} nodes on branches too small to draw`
+
+    drawTree(big, lang)
+}
+
+big.addEventListener('pointermove', (event) => {
+    const box = big.getBoundingClientRect()
+    pick(findClosest(event.clientX - box.left, event.clientY - box.top), event.clientX, event.clientY)
+})
+big.addEventListener('pointerleave', () => { pick(null) })
+big.addEventListener('blur', () => { pick(null) })
+big.addEventListener('keydown', moveWithKeyboard)
+
+// ---------------------------------------------------------------- the small trees
+
+function addButton (lang) {
+    const button = makeElement('button')
+    button.type = 'button'
+    button.dataset.name = lang.name
+    button.onclick = () => { showLanguage(lang) }
+
+    button.append(
+        makeElement('canvas'),
+        makeElement('b', lang.name),
+        makeElement('span', `${formatNumber(lang.total)} nodes`),
+        makeElement('span', formatReflexicons(lang.sols)),
+    )
+    byId('pick').append(button)
+}
+
+// ---------------------------------------------------------------- how wide the trees are on every level
+
+const silhouetteWidth = 200
+const silhouetteTop = 8
+const rowHeight = 13
+const rowsBottom = silhouetteTop + levelCount * rowHeight
+const silhouetteHeight = rowsBottom + 26
+
+// the scale is logarithmic; how many powers of 10 are needed to fit all trees
+const powerMax = Math.max(6, ...DATA.flatMap((lang) => [...lang.old, ...lang.levels]).map(Math.log10)) + .8
+const powerWidth = 92 / powerMax
+
+function drawSilhouette (lang) {
+    const card = makeElement('div')
+    card.className = 'card'
+    card.append(makeElement('b', lang.name))
+    byId('sil').append(card)
+
+    const svg = appendSvg(card, 'svg', {
+        viewBox: `0 0 ${silhouetteWidth} ${silhouetteHeight}`,
+        role: 'img',
+        'aria-label': `Width per level for ${lang.name}`,
+    })
+
+    const centre = silhouetteWidth / 2
+    const toY = (level) => silhouetteTop + (levelCount - level) * rowHeight
+
+    for (let power = 3; power <= powerMax; power += 3) {
+        for (const side of [-1, 1]) {
+            const x = centre + side * power * powerWidth
+            appendSvg(svg, 'line', { x1: x, x2: x, y1: silhouetteTop, y2: rowsBottom, stroke: getColour('--line') })
+        }
+    }
+
+    for (let power = 0; power < powerMax - 2; power += 6) {
+        appendSvg(
+            svg,
+            'text',
+            { x: centre + power * powerWidth, y: silhouetteHeight - 10, 'text-anchor': 'middle' },
+            power > 0 ? `10${toSuperscript(power)}` : '1',
+        )
+    }
+
+    const drawShape = (levels, colour) => {
+        const widths = [0, ...levels.map((count) => Math.max(0, Math.log10(Math.max(count, 1))) * powerWidth)]
+        const right = widths.map((width, level) => `${centre + width},${toY(level)}`)
+        const left = widths.map((width, level) => `${centre - width},${toY(level)}`)
+        const points = [...right, ...left.reverse()].join(' ')
+        appendSvg(svg, 'polygon', { points, fill: colour, 'stroke-linejoin': 'round' })
+    }
+    drawShape(lang.old, getColour('--old'))
+    drawShape(lang.levels, getColour('--leaf'))
+
+    // a line that follows the pointer
+    const marker = appendSvg(svg, 'line', {
+        x1: 4, x2: silhouetteWidth - 4, stroke: getColour('--ink'), visibility: 'hidden',
+    })
+    const area = appendSvg(svg, 'rect', {
+        x: 0, y: 0, width: silhouetteWidth, height: silhouetteHeight - 22, fill: 'transparent',
+    })
+
+    area.addEventListener('pointermove', (event) => {
+        const box = svg.getBoundingClientRect()
+        const y = (event.clientY - box.top) * silhouetteHeight / box.height
+        const level = clamp(Math.round((rowsBottom - y) / rowHeight), 1, lang.old.length)
+
+        marker.setAttribute('y1', toY(level))
+        marker.setAttribute('y2', toY(level))
+        marker.setAttribute('visibility', 'visible')
+
+        const count = lang.levels[level - 1]
+        const unit = level === lang.levels.length ? ' table lookups' : ''
+        showTip([
+            `Level ${level}`,
+            `Original: about ${formatNumber(lang.old[level - 1])}`,
+            count ? `New: ${formatNumber(count)}${unit}` : 'New: already solved by the lookup',
+        ], event.clientX, event.clientY)
+    })
+    area.addEventListener('pointerleave', () => {
+        marker.setAttribute('visibility', 'hidden')
+        hideTip()
+    })
+}
+
+function addTable () {
+    const table = makeElement('table')
+    const addRow = (tag, cells) => {
+        const row = makeElement('tr')
+        row.append(...cells.map((cell) => makeElement(tag, cell)))
+        table.append(row)
+    }
+
+    addRow('th', ['Level', ...DATA.flatMap((lang) => [`${lang.name}, original`, 'new'])])
+    for (let index = 0; index < levelCount; index++) {
+        addRow('td', [index + 1, ...DATA.flatMap(({ old, levels }) => [
+            old[index] ? `~${formatNumber(old[index])}` : '',
+            levels[index] ? levels[index].toLocaleString('en') : '',
+        ])])
+    }
+
+    byId('table').append(table)
+}
+
+// ---------------------------------------------------------------- put it all together
+
+function drawAll () {
+    byId('sil').replaceChildren()
+    DATA.forEach(drawSilhouette)
+    document.querySelectorAll('.pick canvas').forEach((canvas, index) => { drawTree(canvas, DATA[index]) })
+    drawTree(big, current, picked)
+}
+
+DATA.forEach((lang) => {
+    growTree(lang)
+    addButton(lang)
+})
+addTable()
+showLanguage(current)
+drawAll()
+
+let resizeTimer
+addEventListener('resize', () => {
+    clearTimeout(resizeTimer)
+    resizeTimer = setTimeout(drawAll, 120)
+})
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll)
+</script>
+</body>
+</html>

@@ -68,6 +68,18 @@ and estimating how large the search would get:
 node tools/tune.js romanian
 ```
 
+### Search trees
+
+Open `trees.html` in a browser to see what the complete search goes through, drawn as a tree for every language. Every
+fork is a choice for the count of a letter and the purple dots are the reflexicons. It also shows how much smaller
+these trees are than the ones of the original search.
+
+To draw them again:
+
+```
+node tools/trees.js
+```
+
 ### Web benchmark
 
 There is also a more static page that just logs the time it takes to find the Romanian reflexicon.
