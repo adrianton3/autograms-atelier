@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, French, German, Italian, Latin and Romanian.
+Find autograms and reflexicons in English, French, German, Italian, Latin and Romanian, and reflexicons in Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -111,6 +111,25 @@ one spends 60 seconds looking for a better order for the language that was compi
 ./tables.out tune 60
 ```
 
+### Finnish and Swedish
+
+In these languages the ending depends on the letter that is counted: it is "två i:n" but "två f" in Swedish, and
+"kaksi a:ta" but "kaksi n:ää" in Finnish. They have a complete search of their own, so that it doesn't slow down the
+other languages:
+
+```
+node endings/build.js swedish && ./endings/search.out
+```
+
+It works like the first complete search but it only finds reflexicons, not whole sentences.
+
+| language | reflexicons | without fillers | seconds |
+|----------|------------:|----------------:|--------:|
+| Finnish  |           2 |               1 |     330 |
+| Swedish  |          73 |               1 |     0.4 |
+
+The Swedish one without fillers is the one that was already known, see below; now it is certain that it is the only one.
+
 ### Search trees
 
 Open `trees.html` in a browser to see what the complete search goes through, drawn as a tree for every language. Every
@@ -121,7 +140,11 @@ To draw them again:
 
 ```
 node tools/trees.js
+node endings/tree.js swedish
+node endings/tree.js finnish
 ```
+
+The last one takes about 6 minutes.
 
 ### Sega Genesis version
 
@@ -161,6 +184,10 @@ to find than the ones in the other available languages.
 https://adrianton3.github.io/autograms/bench.html
 
 ### Autograms found by this project
+
+#### Finnish reflexicon
+
+> Seitsemäntoista a:ta, kuusi d:tä, yhdeksäntoista e:tä, kuusi h:ta, kahdeksantoista i:tä, kolme j:tä, kaksikymmentäviisi k:ta, kuusi l:ää, neljätoista m:ää, neljätoista n:ää, yhdeksän o:ta, kaksikymmentäkolme s:ää, kolmekymmentä t:tä, seitsemän u:ta, kaksi v:tä, yhdeksän y:tä, kaksikymmentäyhdeksän ä:tä
 
 #### German reflexicon
 

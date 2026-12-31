@@ -28,6 +28,12 @@ int main (int, char** argv) {
         for (auto& count : signature) { input >> count; }
     }
 
+    // only for languages where the ending depends on the letter; the others do not have this part
+    std::vector<std::vector<int>> endings(letterCount, std::vector<int>(letterCount));
+    for (auto& ending : endings) {
+        for (auto& count : ending) { input >> count; }
+    }
+
     std::vector<double> width(letterCount);
     std::vector<int> solution(letterCount), sum(letterCount), choices;
     long walks = 0;
@@ -48,7 +54,8 @@ int main (int, char** argv) {
                 bool valid = true;
                 for (int j = 0; j <= index && valid; j++) {
                     const int itself = j == index && i > 0;
-                    valid = sum[j] + signatures[i][j] + itself <= solution[j];
+                    const int ending = i > 1 ? endings[index][j] : 0;
+                    valid = sum[j] + signatures[i][j] + ending + itself <= solution[j];
                 }
                 if (valid) { choices.push_back(i); }
             }
@@ -60,7 +67,7 @@ int main (int, char** argv) {
 
             const int choice = choices[random() % choices.size()];
             solution[index] = choice;
-            for (int j = 0; j < letterCount; j++) { sum[j] += signatures[choice][j]; }
+            for (int j = 0; j < letterCount; j++) { sum[j] += signatures[choice][j] + (choice > 1 ? endings[index][j] : 0); }
             if (choice > 0) { sum[index]++; }
         }
     }

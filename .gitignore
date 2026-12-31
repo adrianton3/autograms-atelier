@@ -6,6 +6,8 @@ fast.out
 runner-fast.cpp
 tables.out
 runner-tables.cpp
+endings/search.cpp
+endings/search.out
 
 # notes, only kept locally
 CLAUDE.md

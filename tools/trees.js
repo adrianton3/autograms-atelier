@@ -3,6 +3,7 @@
 // Usage: node tools/trees.js [language ...]
 //
 // Draws the search trees of the given languages (all of them by default) into trees.html
+// Trees that were put there by ../endings/tree.js are kept.
 //
 // Every search runs twice: once to count the nodes and once more to record the branches that are large
 // enough to be drawn. A search that takes longer than `secondsMax` is stopped and its language is left out.
@@ -28,11 +29,12 @@ const fudge = 10 // same as in node-cpp.js
 const root = path.join(__dirname, '..')
 const threadCount = os.cpus().length
 
-// Turns the source of the search into one that also measures the size of every subtree
-function addRecording (source) {
+// Turns the source of the search into one that also measures the size of every subtree.
+// This also works for ../endings/template.cpp
+function addRecording (source, runCall = 'run(starts[0]);') {
     const replace = (from, to) => {
         if (source.split(from).length !== 2) {
-            throw new Error(`template-fast.cpp has changed, tools/trees.js needs to be updated. Could not find:\n${from}`)
+            throw new Error(`the search has changed, tools/trees.js needs to be updated. Could not find:\n${from}`)
         }
         source = source.replace(from, () => to)
     }
@@ -64,10 +66,8 @@ void mergeRecorded () {
 }`)
 
     // count the solutions instead of printing them
-    replace(`    std::scoped_lock lock { outputMutex };
-    solutionCount++;
-    for (const auto count : ordered) { std::cout << count << " "; }
-    std::cout << std::endl << elapsed() << " seconds" << std::endl << std::endl;`, '    ownSolutions++;')
+    const printFrom = source.indexOf('    std::scoped_lock lock { outputMutex };\n    solutionCount++;')
+    replace(source.slice(printFrom, source.indexOf('\n}\n', printFrom)), '    ownSolutions++;')
 
     // search () returns the number of nodes it went through
     replace('void search (Vec solution', 'uint64_t search (Vec solution')
@@ -129,7 +129,7 @@ void mergeRecorded () {
     // first line: nodes per level; then one line per branch, parents before their children
     return `${source.slice(0, source.indexOf('int main () {'))}int main (int argc, char** argv) {
     if (argc > 1) { nodesMin = std::stoull(argv[1]); }
-    run(starts[0]);
+    ${runCall}
 
     for (int i = 1; i <= searched; i++) { std::cout << levels[i] << " "; }
     std::cout << "\\n";
@@ -187,18 +187,35 @@ async function recordTree ({ language, order, searchPath }, old) {
     const total = levels.reduce((sum, count) => sum + count, 0)
 
     const [, ...lines] = await search(searchPath, [String(Math.max(2, Math.round(total / branchesMax)))])
-    const branches = lines.map(parseNumbers)
+    return describeTree(language, order, levels, lines.map(parseNumbers), old)
+}
+
+// What the page needs to know about a tree
+function describeTree (language, order, levels, branches, old) {
     const sols = branches.reduce((sum, [depth, , , solutions]) => depth === 1 ? sum + solutions : sum, 0)
 
     return {
         name: language[0].toUpperCase() + language.slice(1),
         order,
-        total,
+        total: levels.reduce((sum, count) => sum + count, 0),
         levels,
         old,
         sols,
         nodes: branches.map((branch) => branch.map((value) => value.toString(36)).join(',').replace(/,0$/, ',')).join(';'),
     }
+}
+
+// Puts the trees in the page, next to the ones already there that pass `isKept`
+function writePage (trees, isKept) {
+    const pagePath = path.join(root, 'trees.html')
+    const page = fs.existsSync(pagePath) ? fs.readFileSync(pagePath, 'utf-8') : ''
+    const [, data = '[]'] = page.match(/^const DATA = (\[.*\]);$/m) ?? []
+
+    const all = [...trees, ...JSON.parse(data).filter(isKept)].sort((a, b) => a.name < b.name ? -1 : 1)
+
+    const template = fs.readFileSync(path.join(__dirname, 'trees-template.html'), 'utf-8')
+    fs.writeFileSync(pagePath, template.replace('/*DATA*/', () => JSON.stringify(all)))
+    console.log('done, open trees.html')
 }
 
 async function main () {
@@ -243,12 +260,14 @@ async function main () {
             return
         }
 
-        const template = fs.readFileSync(path.join(__dirname, 'trees-template.html'), 'utf-8')
-        fs.writeFileSync(path.join(root, 'trees.html'), template.replace('/*DATA*/', () => JSON.stringify(trees)))
-        console.log('done, open trees.html')
+        writePage(trees, ({ name }) => !available.includes(name.toLowerCase()))
     } finally {
         fs.rmSync(directory, { recursive: true })
     }
 }
 
-main()
+if (require.main === module) {
+    main()
+}
+
+Object.assign(module.exports, { branchesMax, fudge, addRecording, parseNumbers, compile, sampleOriginal, describeTree, writePage })
