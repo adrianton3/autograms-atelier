@@ -6,3 +6,7 @@ fast.out
 runner-fast.cpp
 tables.out
 runner-tables.cpp
+
+# notes, only kept locally
+CLAUDE.md
+docs/
