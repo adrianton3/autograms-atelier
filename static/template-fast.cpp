@@ -126,13 +126,14 @@ void outputComplete (const uint8_t* solution) {
 struct Limits { Bytes min, max, zero; };
 
 Limits startLimits;
-bool smallCounts = false; // true if the number of letters that are supplied always fits in 64 bits
+bool smallCounts = false; // true if the number of letters that are still needed is always below 64
 
 constexpr int supplyMax = [] {
     int max = 0;
     for (int j = 0; j < letterCount; j++) { max = std::max(max, maxInNumeral(j)); }
     return max;
 }();
+static_assert(supplyMax < 64); // proveWith() shifts words by it, and the smaller ones have 64 bits
 
 // Narrows down the limits of the letters that are not chosen yet, those from `depth` on. For one letter at a
 // time it goes through everything that the remaining numerals can supply of that letter while also getting the
