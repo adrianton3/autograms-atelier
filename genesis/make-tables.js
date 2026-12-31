@@ -11,6 +11,10 @@
 // A combination that is not in the table is a dead end.
 //
 // The hash is a sum of (count * multiplier), so choosing a numeral only takes one addition to update it.
+//
+// There is one more thing that has to work out: all counts add up to the number of letters that are written. The balance
+// of a numeral is its count minus the letters in it, and all balances add up to the letters outside of the numerals. So
+// the balance that the remaining numerals need to have is known as well, and it is treated like one more letter.
 
 const fs = require('fs')
 const path = require('path')
@@ -18,7 +22,7 @@ const path = require('path')
 const { alphabet, numerals } = require('../languages/english')
 
 // Found by hill climbing; the order only affects the speed
-const order = [...'eosyntugfhivwxrl']
+const order = [...'ysonetxgulhvrwif']
 
 // Largest count that is considered for each letter; the smallest one is always 1.
 // About 1% of all pangrams are outside of these limits (11 of the 1047 found for 1000 different sentences),
@@ -27,6 +31,10 @@ const limits = {
     e: 40, f: 14, g: 8, h: 13, i: 16, l: 6, n: 29, o: 24, r: 16, s: 36, t: 29, u: 7, v: 12, w: 16, x: 8, y: 8,
 }
 
+// The first depth with the balance in its combinations. There are a lot more combinations with it, and if a table gets
+// too full then it doesn't recognize dead ends anymore, so it is only used for the depths that have fewer of them.
+const balancedFrom = 9
+
 const letterCount = order.length
 const tableSize = 65536 // bytes; the 68000 can index this much with a 16 bit register
 const ownTableFrom = 30000 // depths with fewer combinations than this share a table
@@ -34,6 +42,8 @@ const ownTableFrom = 30000 // depths with fewer combinations than this share a t
 const signatures = numerals.map((numeral) =>
     order.map((letter) => [...numeral].filter((char) => char === letter).length)
 )
+
+const balances = signatures.map((signature, count) => count - signature.reduce((sum, value) => sum + value, 0))
 
 // any odd numbers will do, as long as they look random
 function makeRandom (seed) {
@@ -51,12 +61,15 @@ const random = makeRandom(1983)
 const multipliers = order.map(() => (random() | 1) >>> 0)
 // keeps the depths that share a table apart
 const salts = Array.from({ length: letterCount + 1 }, random)
+const balanceMultiplier = (random() | 1) >>> 0
 
-// A set of vectors with one byte per letter
+const vectorLength = letterCount + 1 // one number per letter, then the balance
+
+// A set of vectors with `vectorLength` numbers each
 class VectorSet {
     constructor () {
         this.size = 0
-        this.vectors = new Uint8Array(letterCount << 12)
+        this.vectors = new Int16Array(vectorLength << 12)
         this.slots = new Int32Array(1 << 13).fill(-1)
     }
 
@@ -69,13 +82,13 @@ class VectorSet {
             slot = this.find(vector, 0)
         }
 
-        this.vectors.set(vector, this.size * letterCount)
+        this.vectors.set(vector, this.size * vectorLength)
         this.slots[slot] = this.size++
     }
 
     find (vector, offset) {
         let hash = 0
-        for (let j = 0; j < letterCount; j++) {
+        for (let j = 0; j < vectorLength; j++) {
             hash = Math.imul(hash ^ vector[offset + j], 0x01000193) + (hash >>> 15)
         }
 
@@ -85,41 +98,43 @@ class VectorSet {
             if (index < 0) { return slot }
 
             let j = 0
-            while (j < letterCount && this.vectors[index * letterCount + j] === vector[offset + j]) { j++ }
-            if (j === letterCount) { return slot }
+            while (j < vectorLength && this.vectors[index * vectorLength + j] === vector[offset + j]) { j++ }
+            if (j === vectorLength) { return slot }
         }
     }
 
     grow () {
-        const vectors = new Uint8Array(this.vectors.length * 2)
+        const vectors = new Int16Array(this.vectors.length * 2)
         vectors.set(this.vectors)
         this.vectors = vectors
 
         this.slots = new Int32Array(this.slots.length * 2).fill(-1)
-        for (let i = 0; i < this.size; i++) { this.slots[this.find(vectors, i * letterCount)] = i }
+        for (let i = 0; i < this.size; i++) { this.slots[this.find(vectors, i * vectorLength)] = i }
     }
 }
 
-// reachable[depth] = what the letters depth, depth + 1, ... can supply to the letters before `depth`
+// reachable[depth] = what the letters depth, depth + 1, ... can supply to the letters before `depth`, and their balance
 function getReachable () {
     const reachable = []
     reachable[letterCount] = new VectorSet()
-    reachable[letterCount].add(new Uint8Array(letterCount))
+    reachable[letterCount].add(new Int16Array(vectorLength))
 
     for (let depth = letterCount - 1; depth > 0; depth--) {
+        const isUsed = (j) => j < depth || (j === letterCount && depth >= balancedFrom)
+
         const supplies = new VectorSet()
         for (let i = 1; i <= limits[order[depth]]; i++) {
-            supplies.add(Uint8Array.from(signatures[i], (value, j) => j < depth ? value : 0))
+            supplies.add(Int16Array.from([...signatures[i], balances[i]], (value, j) => isUsed(j) ? value : 0))
         }
 
         const rest = reachable[depth + 1]
         const set = new VectorSet()
-        const vector = new Uint8Array(letterCount)
+        const vector = new Int16Array(vectorLength)
 
         for (let a = 0; a < rest.size; a++) {
             for (let b = 0; b < supplies.size; b++) {
-                for (let j = 0; j < depth; j++) {
-                    vector[j] = rest.vectors[a * letterCount + j] + supplies.vectors[b * letterCount + j]
+                for (let j = 0; j < vectorLength; j++) {
+                    if (isUsed(j)) { vector[j] = rest.vectors[a * vectorLength + j] + supplies.vectors[b * vectorLength + j] }
                 }
                 set.add(vector)
             }
@@ -151,9 +166,9 @@ function getTables (reachable) {
         const table = tables[tableForDepth[depth]]
 
         for (let i = 0; i < size; i++) {
-            let hash = salts[depth]
+            let hash = salts[depth] + Math.imul(balanceMultiplier, vectors[i * vectorLength + letterCount])
             for (let j = 0; j < depth; j++) {
-                hash = (hash + Math.imul(multipliers[j], vectors[i * letterCount + j])) >>> 0
+                hash = (hash + Math.imul(multipliers[j], vectors[i * vectorLength + j])) >>> 0
             }
 
             const low = hash & 0xFFFF
@@ -168,10 +183,16 @@ function getTables (reachable) {
     return { tables, tableForDepth }
 }
 
+// How a numeral changes the part of the hash that is for the balance
+function getBalanceDelta (count) {
+    return -Math.imul(balanceMultiplier, balances[count]) >>> 0
+}
+
 // What to add to the hash when the letter at `depth` appears `count` times
 function getDelta (depth, count) {
     let delta = Math.imul(multipliers[depth], count) + salts[depth + 1] - salts[depth]
     for (let j = 0; j <= depth; j++) { delta -= Math.imul(multipliers[j], signatures[count][j]) }
+    if (depth + 1 >= balancedFrom) { delta += getBalanceDelta(count) }
     return delta >>> 0
 }
 
@@ -225,6 +246,8 @@ function main () {
         `#define USED_MAX ${usedMax}`,
         `#define HASH_START ${salts[0]}u`,
         `#define HASH_END ${salts[letterCount]}u`,
+        `#define BALANCED_FROM ${balancedFrom}`,
+        `#define BALANCE_MULTIPLIER ${balanceMultiplier}u`,
         `#define ALPHABET "${alphabet}"`,
         `#define ORDER "${order.join('')}"`,
         '#ifdef DEFINE_TABLES',
@@ -234,6 +257,7 @@ function main () {
         '#ifdef HOST',
         `const uint8_t signatures[NUMERAL_COUNT][LETTER_COUNT] = {`, ...signatures.map(row), '};',
         `const uint32_t deltas[LETTER_COUNT][NUMERAL_COUNT] = {`, ...deltas.map(row), '};',
+        `const uint32_t balanceDeltas[NUMERAL_COUNT] = { ${balances.map((_, count) => getBalanceDelta(count)).join(', ')} };`,
         `const Start starts[LETTER_COUNT][USED_MAX] = {`,
         ...starts.map((entries) => row(entries.map(({ correction, from, tries }) => `{ ${correction}u, ${from}, ${tries} }`))),
         '};',
@@ -247,6 +271,8 @@ function main () {
         '| Generated by make-tables.js',
         `    .set hashStart, ${salts[0]}`,
         `    .set hashEnd, ${salts[letterCount]}`,
+        `    .set balancedFrom, ${balancedFrom}`,
+        `    .set balanceMultiplier, ${balanceMultiplier}`,
         '',
         '    .section .rodata.near, "a"',
         '    .balign 4',
@@ -265,6 +291,8 @@ function main () {
                 return `    .long ${signatures.map((signature) => pack(signature.slice(from, from + 4))).join(', ')}`
             }),
         ]),
+        'balanceDeltas:',
+        `    .long ${balances.map((_, count) => getBalanceDelta(count)).join(', ')}`,
         ...starts.flatMap((entries, depth) => [
             `starts_${depth}:`,
             ...entries.map(({ correction, from, tries }) =>

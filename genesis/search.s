@@ -3,7 +3,9 @@
 | d0  hash after choosing a count      a0  first table for this depth, its middle
 | d1  what is added to every delta     a1  next delta for this depth
 | d3  low half of the hash             a2  second table for this depth, its middle
-|                                      a5  where to continue after everything deeper was searched
+| d7  part of the hash that is for     a5  where to continue after everything deeper was searched
+|     the balance, only up to date
+|     before `balancedFrom`
 |
 | Trying a count is what takes most of the time, so there is no loop: the code that does it is repeated
 | once for every count that is left to try. `try_5_12` tries a count at depth 5 when there are 12 left.
@@ -23,6 +25,14 @@ used:   .space 17 * 16      | how many times each letter was used so far, for ev
     .macro LOAD_TABLES depth
     lea table_\depth + 0x8000, %a0      | 12
     lea table_\depth + 0x18000, %a2     | 12
+    .endm
+
+    | The balance only becomes part of the hash at `balancedFrom`, up to there it is kept in d7. `a1` was already moved to
+    | the next delta, and `balanceDeltas` are at the same distance for every numeral.
+    .macro CHANGE_BALANCE instruction, depth
+    .if \depth + 1 < balancedFrom
+    \instruction (balanceDeltas - deltas_\depth - 4)(%a1), %d7    | 18
+    .endif
     .endm
 
     .macro TRY depth, left
@@ -91,6 +101,9 @@ level_\depth:
     adda.w %d2, %a3                     | 8
     move.l (%a3)+, %d1                  | 12
     add.l %d0, %d1                      | 8
+    .if \depth + 1 == balancedFrom
+    add.l %d7, %d1                      | 8
+    .endif
     movea.w (%a3)+, %a4                 | 8
     movea.w (%a3), %a1                  | 8
     jmp (%a4)                           | 8
@@ -102,6 +115,7 @@ try_\depth\()_0:
     bra finish
     .else
     movem.l (%sp)+, %d1/%a1/%a5         | 36
+    CHANGE_BALANCE sub.l, \previous
     .if table_\depth - table_\previous
     LOAD_TABLES \previous
     .endif
@@ -111,6 +125,7 @@ try_\depth\()_0:
 survive_\depth:
     swap %d0                            | 4
     movem.l %d1/%a1/%a5, -(%sp)         | 32
+    CHANGE_BALANCE add.l, \depth
 
     | Add the letters of the numeral, 4 at a time; only letters without a count matter from here on.
     | They are stored after the deltas, at the same distance for every numeral.
@@ -129,6 +144,24 @@ survive_\depth:
     .global search
 search:
     movem.l %d2-%d7/%a2-%a6, -(%sp)
+
+    | All balances have to add up to the letters that are used before any numeral is chosen
+    lea (used).w, %a3
+    moveq #0, %d2
+    moveq #0, %d3
+    moveq #15, %d4
+1:  move.b (%a3)+, %d3
+    add.w %d3, %d2
+    dbra %d4, 1b
+
+    | d7 = d2 * balanceMultiplier, 16 bits at a time
+    move.w %d2, %d7
+    mulu #balanceMultiplier & 0xFFFF, %d7
+    mulu #balanceMultiplier >> 16, %d2
+    swap %d2
+    clr.w %d2
+    add.l %d2, %d7
+
     move.l #hashStart, %d0
 
     LEVEL 0, 0, 1

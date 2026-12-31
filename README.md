@@ -215,7 +215,7 @@ sudo apt install gcc gcc-m68k-linux-gnu blastem
 
 This was built with version 13.3 of both compilers. It was only tried in the BlastEm emulator, not on a real console.
 
-There are five sentences to choose from and each takes about a minute to search. That is possible because most of the
+There are five sentences to choose from and each takes 46 to 50 seconds to search. That is possible because most of the
 work is done in advance: the cartridge holds about 900 KB of tables that tell what the numerals still to be chosen are
 able to supply, so most dead ends are recognized with one or two lookups. To keep the tables small the counts are
 limited, which makes it miss about 1% of all pangrams.

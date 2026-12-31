@@ -6,6 +6,7 @@
 
 extern const uint8_t signatures[NUMERAL_COUNT][LETTER_COUNT];
 extern const uint32_t deltas[LETTER_COUNT][NUMERAL_COUNT];
+extern const uint32_t balanceDeltas[NUMERAL_COUNT];
 extern const Start starts[LETTER_COUNT][USED_MAX];
 extern const uint8_t tableForDepth[LETTER_COUNT + 1];
 
@@ -14,7 +15,8 @@ static const Sentence* sentence;
 static uint8_t counts[LETTER_COUNT];
 static unsigned long tried, passedFirst, passedBoth, solutions;
 
-static void search (int depth, uint32_t hash, const uint8_t used[LETTER_COUNT]) {
+// `balanceHash` is for the balance that the remaining numerals need to have; it becomes part of `hash` at BALANCED_FROM
+static void search (int depth, uint32_t hash, uint32_t balanceHash, const uint8_t used[LETTER_COUNT]) {
     if (depth == LETTER_COUNT) {
         char text[1024];
         if (hash == HASH_END && writeSentence(sentence, counts, text)) {
@@ -26,6 +28,7 @@ static void search (int depth, uint32_t hash, const uint8_t used[LETTER_COUNT]) 
 
     const Start start = starts[depth][used[depth]];
     const uint8_t* table = tables + tableForDepth[depth + 1] * 131072;
+    if (depth + 1 == BALANCED_FROM) { hash += balanceHash; }
 
     for (int count = start.from; count < start.from + start.tries; count++) {
         const uint32_t next = hash + start.correction + deltas[depth][count];
@@ -40,7 +43,7 @@ static void search (int depth, uint32_t hash, const uint8_t used[LETTER_COUNT]) 
         uint8_t nextUsed[LETTER_COUNT];
         for (int j = 0; j < LETTER_COUNT; j++) { nextUsed[j] = used[j] + signatures[count][j]; }
         counts[depth] = count;
-        search(depth + 1, next, nextUsed);
+        search(depth + 1, next, balanceHash + balanceDeltas[count], nextUsed);
     }
 }
 
@@ -59,7 +62,11 @@ int main (int argc, char** argv) {
         tried = passedFirst = passedBoth = solutions = 0;
         countUsed(sentence, used);
         printf("> %s ... %s\n", sentence->intro, sentence->last);
-        search(0, HASH_START, used);
+
+        uint32_t balanceHash = 0;
+        for (int j = 0; j < LETTER_COUNT; j++) { balanceHash += BALANCE_MULTIPLIER * used[j]; }
+        search(0, HASH_START, balanceHash, used);
+
         printf("solutions %lu\n", solutions);
         fprintf(stderr, "tried %lu, first table %lu, both %lu\n", tried, passedFirst, passedBoth);
     }
