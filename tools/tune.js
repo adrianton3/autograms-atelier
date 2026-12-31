@@ -7,6 +7,9 @@
 //
 // The estimate does not include building the lookup table. If that is slow (or eats up all the memory)
 // then the last `lookedUp` letters have high counts: pick another order or a smaller `lookedUp`.
+//
+// It also does not know about the balances and the proven limits in template-fast.cpp, which make the real
+// search smaller, for some languages by a lot.
 
 const { execFile, execFileSync } = require('child_process')
 const { promisify } = require('util')

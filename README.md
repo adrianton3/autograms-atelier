@@ -36,17 +36,21 @@ It still picks the count of one letter at a time, but
 + a branch is dropped as soon as the numerals that are still to be chosen can't supply the letters that were
 already promised, or would supply too many of them
 
++ the counts have to add up to the number of letters that are written, so a branch where they can't is dropped too
+
++ the lowest and highest count that each letter can have are worked out before searching
+
 + the last few letters are not searched, they are looked up in a table
 
 + all letters are processed at once using AVX2 instructions, so it needs a CPU that has them
 
 | language | reflexicons | without fillers | seconds |
 |----------|------------:|----------------:|--------:|
-| English  |          14 |               3 |     0.2 |
-| French   |        3802 |               4 |     4.4 |
-| Italian  |           3 |               3 |    0.03 |
-| Latin    |           3 |               3 |     8.2 |
-| Romanian |           1 |               1 |     0.9 |
+| English  |          14 |               3 |     0.1 |
+| French   |        3802 |               4 |     0.8 |
+| Italian  |           3 |               3 |    0.02 |
+| Latin    |           3 |               3 |     3.5 |
+| Romanian |           1 |               1 |     0.5 |
 
 A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
 the same CPU as above and with 16 threads.
@@ -82,11 +86,11 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 
 | language | complete search | with tables |
 |----------|----------------:|------------:|
-| English  |             0.2 |        0.05 |
-| French   |             4.4 |         0.3 |
-| Italian  |            0.03 |        0.02 |
-| Latin    |             8.2 |         0.5 |
-| Romanian |             0.9 |         0.2 |
+| English  |             0.1 |        0.05 |
+| French   |             0.8 |         0.3 |
+| Italian  |            0.02 |        0.02 |
+| Latin    |             3.5 |         0.5 |
+| Romanian |             0.5 |         0.2 |
 
 These are seconds, on the same CPU and including the time it takes to make the tables.
 

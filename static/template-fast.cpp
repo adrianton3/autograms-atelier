@@ -5,9 +5,14 @@
 //      supply the letters that were promised - or are bound to supply too many of them
 //   2. the last `lookedUp` letters are not searched, they are looked up in a hash table
 //   3. all letters are processed at once, one byte per letter, in a 32 byte AVX2 register
+//   4. the counts add up to the number of letters written, so the balances (a count minus the letters it takes
+//      to write it) add up to 0; see also tools/numerals.js
+//   5. the highest and lowest count of every letter are proven before searching, and once more for large
+//      branches, by checking the balance together with the supply of a single letter
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -24,18 +29,47 @@
 #endif
 
 /*$data*/
-// ^ letterCount, numeralCount, lookedUp, threadCount,
+// ^ letterCount, numeralCount, lookedUp, provenUntil, threadCount,
 //   outputIndex[letter], signatures[numeral][letter], starts[start][letter]
 
 constexpr int searched = letterCount - lookedUp;
 constexpr int splitDepth = std::min(4, searched - 1); // prefixes of this length are handed out to threads
 constexpr int lanes = 32;
 
-static_assert(splitDepth >= 1 && searched <= 16 && letterCount <= lanes);
+static_assert(splitDepth >= 1 && searched <= 16 && letterCount < lanes - 1);
 
 // Spare lanes hold totals: lane letterCount + e tracks the sum of the first searched - e letters.
 // This catches branches where every letter looks fine on its own but numerals are not long enough for all.
-constexpr int totals = std::min(lanes - letterCount, searched - 1);
+constexpr int totals = std::min(lanes - letterCount - 1, searched - 1);
+
+// The last lane holds the balance, plus an offset for every letter to keep it positive
+constexpr int balanceLane = lanes - 1;
+
+constexpr int balanceOf (int numeral) {
+    int balance = numeral - (numeral > 0);
+    for (const auto supply : signatures[numeral]) { balance -= supply; }
+    return balance;
+}
+
+constexpr int balanceOffset = [] {
+    int lowest = 0;
+    for (int i = 0; i < numeralCount; i++) { lowest = std::min(lowest, balanceOf(i)); }
+    return -lowest;
+}();
+
+// What all balances have to add up to
+constexpr int balanceTotal (const std::array<int, letterCount>& start) {
+    int total = letterCount * balanceOffset;
+    for (const auto count : start) { total += count; }
+    return total;
+}
+
+static_assert([] {
+    int highest = 0, total = 0;
+    for (int i = 0; i < numeralCount; i++) { highest = std::max(highest, balanceOf(i) + balanceOffset); }
+    for (const auto& start : starts) { total = std::max(total, balanceTotal(start)); }
+    return total + highest < 256; // going over the total is noticed before it wraps around
+}());
 
 constexpr int maxInNumeral (int letter) {
     int max = 0;
@@ -49,7 +83,7 @@ constexpr bool countsFitInByte () {
             if (start[j] + 1 + letterCount * maxInNumeral(j) >= 250) { return false; }
         }
     }
-    return numeralCount <= 250;
+    return numeralCount <= 128;
 }
 
 static_assert(countsFitInByte());
@@ -83,35 +117,118 @@ void outputComplete (const uint8_t* solution) {
     std::cout << std::endl << elapsed() << " seconds" << std::endl << std::endl;
 }
 
-// ---------------------------------------------------------------- tables for the bounds
+// ---------------------------------------------------------------- limits
 
-int countMax[letterCount]; // no solution can have more than this many of a letter
+// The counts that every letter can have: everything between min and max, and also 0 if `zero` is 255
+struct Limits { Bytes min, max, zero; };
+
+Limits startLimits;
+bool smallCounts = false; // true if the number of letters that are supplied always fits in 64 bits
+
+constexpr int supplyMax = [] {
+    int max = 0;
+    for (int j = 0; j < letterCount; j++) { max = std::max(max, maxInNumeral(j)); }
+    return max;
+}();
+
+// Narrows down the limits of the letters that are not chosen yet, those from `depth` on. For one letter at a
+// time it goes through everything that the remaining numerals can supply of that letter while also getting the
+// balance right. Returns false if there are no solutions.
+template<typename Word>
+bool proveWith (int depth, const Bytes& solution, const Bytes& sum, Limits& limits, int passesMax) {
+    const int balanceLeft = solution.at[balanceLane] - sum.at[balanceLane];
+    Word ways[256], nextWays[256]; // bit q of ways[b]: numerals with a balance of b can supply q letters
+
+    for (int pass = 0; pass < passesMax; pass++) {
+        bool changed = false;
+
+        for (int k = depth; k < letterCount; k++) {
+            if (sum.at[k] == 0) { continue; }
+            limits.zero.at[k] = 0;
+            limits.min.at[k] = std::max<int>(limits.min.at[k], sum.at[k] + 1);
+        }
+
+        for (unsigned j = 0; j < letterCount; j++) {
+            std::fill_n(ways, balanceLeft + 1, Word { 0 });
+            ways[0] = 1;
+
+            for (int k = depth; k < letterCount; k++) {
+                if (k == static_cast<int>(j)) { continue; }
+
+                // many numerals have the same effect, so put them together first
+                uint64_t balances[supplyMax + 1][4] {};
+                const auto add = [&] (int i) {
+                    const int balance = balanceOf(i) + balanceOffset;
+                    balances[signatures[i][j]][balance >> 6] |= uint64_t { 1 } << (balance & 63);
+                };
+                if (limits.zero.at[k]) { add(0); }
+                for (int i = limits.min.at[k]; i <= limits.max.at[k]; i++) { add(i); }
+
+                std::fill_n(nextWays, balanceLeft + 1, Word { 0 });
+                for (int supply = 0; supply <= supplyMax; supply++) {
+                    for (int part = 0; part < 4; part++) {
+                        for (auto bits = balances[supply][part]; bits; bits &= bits - 1) {
+                            const int balance = part * 64 + __builtin_ctzll(bits);
+                            for (int b = 0; b + balance <= balanceLeft; b++) { nextWays[b + balance] |= ways[b] << supply; }
+                        }
+                    }
+                }
+                std::copy_n(nextWays, balanceLeft + 1, ways);
+            }
+
+            if (j < static_cast<unsigned>(depth)) {
+                if (!(ways[balanceLeft] >> (solution.at[j] - sum.at[j]) & 1)) { return false; }
+                continue;
+            }
+
+            const auto isPossible = [&] (int i) {
+                const int balance = balanceOf(i) + balanceOffset;
+                const int need = i - (i > 0) - signatures[i][j] - sum.at[j];
+                return need >= 0 && balance <= balanceLeft && (ways[balanceLeft - balance] >> need & 1);
+            };
+
+            const bool zero = limits.zero.at[j] && isPossible(0);
+            int min = limits.min.at[j], max = limits.max.at[j];
+            while (min <= max && !isPossible(min)) { min++; }
+            while (min <= max && !isPossible(max)) { max--; }
+            if (min > max) {
+                if (!zero) { return false; }
+                min = 1;
+                max = 0;
+            }
+
+            changed |= min != limits.min.at[j] || max != limits.max.at[j] || zero != (limits.zero.at[j] > 0);
+            limits.min.at[j] = min;
+            limits.max.at[j] = max;
+            limits.zero.at[j] = zero ? 255 : 0;
+        }
+
+        if (!changed) { break; }
+    }
+
+    return true;
+}
+
+bool prove (int depth, const Bytes& solution, const Bytes& sum, Limits& limits, int passesMax) {
+    return smallCounts
+        ? proveWith<uint64_t>(depth, solution, sum, limits, passesMax)
+        : proveWith<unsigned __int128>(depth, solution, sum, limits, passesMax);
+}
+
+// ---------------------------------------------------------------- tables for the bounds
 
 struct Range { Bytes max, min; }; // most / fewest letters that a numeral from some range can supply
 
 Bytes used[searched][numeralCount];     // letters used up by writing "<count> <letter>"
 Bytes promised[searched][numeralCount]; // ... and the count promised by it
 Bytes fixed[searched + 1];              // which lanes are settled at a given depth
+Bytes exact[searched + 1];              // same, without the ones that may wrap around
+Bytes supplyMost[searched + 1];         // how many of each letter could be supplied by numerals of any size
 
-Range numeralRange[numeralCount][numeralCount];       // [from][to]
-Range firstRange[searched + 1][letterCount][256];     // [depth][letter][how many are used so far]
+Range numeralRange[numeralCount][numeralCount]; // [from][to]
+uint8_t highestFor[256];                        // highest numeral with at most this balance
 
-void prepareTables (const std::array<int, letterCount>& start) {
-    for (int j = 0; j < letterCount; j++) { countMax[j] = numeralCount - 1; }
-
-    for (bool changed = true; changed;) {
-        changed = false;
-        for (int j = 0; j < letterCount; j++) {
-            int bound = start[j] + 1;
-            for (int k = 0; k < letterCount; k++) {
-                int max = 0;
-                for (int i = 0; i <= countMax[k]; i++) { max = std::max<int>(max, signatures[i][j]); }
-                bound += max;
-            }
-            if (bound < countMax[j]) { countMax[j] = bound; changed = true; }
-        }
-    }
-
+void prepareTables () {
     std::vector<Bytes> supply(numeralCount);
     for (int i = 0; i < numeralCount; i++) {
         supply[i] = {};
@@ -119,6 +236,7 @@ void prepareTables (const std::array<int, letterCount>& start) {
         for (int e = 0; e < totals; e++) {
             for (int j = 0; j < searched - e; j++) { supply[i].at[letterCount + e] += signatures[i][j]; }
         }
+        supply[i].at[balanceLane] = balanceOf(i) + balanceOffset;
     }
 
     for (int depth = 0; depth < searched; depth++) {
@@ -140,7 +258,7 @@ void prepareTables (const std::array<int, letterCount>& start) {
     Range impossible;
     for (int j = 0; j < lanes; j++) {
         impossible.max.at[j] = 0;
-        impossible.min.at[j] = j < letterCount ? 255 : 0;
+        impossible.min.at[j] = j < letterCount || j == balanceLane ? 255 : 0;
     }
 
     for (int from = 0; from < numeralCount; from++) {
@@ -156,82 +274,96 @@ void prepareTables (const std::array<int, letterCount>& start) {
         }
     }
 
+    for (int balance = 0; balance < 256; balance++) {
+        highestFor[balance] = 0;
+        for (int i = 0; i < numeralCount; i++) {
+            if (balanceOf(i) + balanceOffset <= balance) { highestFor[balance] = i; }
+        }
+    }
+
     for (int depth = 0; depth <= searched; depth++) {
-        fixed[depth] = {};
-        for (int j = 0; j < depth; j++) { fixed[depth].at[j] = 255; }
+        exact[depth] = {};
+        for (int j = 0; j < depth; j++) { exact[depth].at[j] = 255; }
+        exact[depth].at[balanceLane] = 255;
+
+        fixed[depth] = exact[depth];
         for (int e = 0; e < totals; e++) {
             if (depth >= searched - e) { fixed[depth].at[letterCount + e] = 255; }
         }
 
-        for (int k = 0; k < letterCount; k++) {
-            for (int soFar = 0; soFar < 256; soFar++) {
-                const int from = soFar > 0 ? soFar + 1 : 0;
-                const int to = std::min(countMax[k], soFar + 1 + (letterCount - depth) * maxInNumeral(k));
-                firstRange[depth][k][soFar] = from > to ? impossible : numeralRange[from][to];
-            }
-        }
+        supplyMost[depth] = {};
+        for (int j = 0; j < letterCount; j++) { supplyMost[depth].at[j] = (letterCount - depth) * maxInNumeral(j); }
     }
 }
 
 // ---------------------------------------------------------------- lookup table for the last letters
 
-// Every multiset of `lookedUp` numerals, keyed by the letters it supplies to the searched letters
+// Every multiset of `lookedUp` numerals, keyed by its balance and the letters it supplies to the searched letters
 struct Entry { uint32_t check; std::array<uint8_t, lookedUp> numerals; };
 
-constexpr int filterBits = 24;
 std::vector<uint64_t> filter; // one bit per hash prefix; small enough to stay in cache
 std::vector<uint32_t> bucketStart;
 std::vector<Entry> entries;
-int bucketBits;
+int filterBits, bucketBits;
 
-inline uint64_t hash (uint64_t a, uint64_t b) {
+inline uint64_t hash (uint64_t a, uint64_t b, uint64_t balance) {
     uint64_t h = (a ^ (a >> 29)) * 0x9E3779B97F4A7C15ull + (b ^ (b >> 31)) * 0xC2B2AE3D27D4EB4Full;
+    h += balance * 0x165667B19E3779F9ull;
     h ^= h >> 32;
     return h * 0xD6E8FEB86659FD93ull;
 }
 
-void prepareLookup () {
+// Calls callback(key, numerals) for all entries
+template<typename T>
+void forEachEntry (int balanceMax, const T& callback) {
     // a sorted multiset can only be used if its i-th smallest numeral fits the i-th smallest maximum
     std::array<int, lookedUp> max;
-    std::copy(countMax + searched, countMax + letterCount, max.begin());
+    std::copy(startLimits.max.at + searched, startLimits.max.at + letterCount, max.begin());
     std::sort(max.begin(), max.end());
 
-    std::vector<std::pair<uint64_t, std::array<uint8_t, lookedUp>>> all;
     std::array<uint8_t, lookedUp> numerals;
 
-    const auto choose = [&] (auto&& self, int index, int from, const std::array<uint8_t, 16>& sum) -> void {
+    const auto choose = [&] (auto&& self, int index, int from, int balance, const std::array<uint8_t, 16>& sum) -> void {
         if (index == lookedUp) {
             uint64_t halves[2];
             std::memcpy(halves, sum.data(), 16);
-            all.push_back({ hash(halves[0], halves[1]), numerals });
+            callback(hash(halves[0], halves[1], balance), numerals);
             return;
         }
         for (int i = from; i <= max[index]; i++) {
+            const int nextBalance = balance + balanceOf(i) + balanceOffset;
+            if (nextBalance > balanceMax) { continue; }
             auto next = sum;
             for (int j = 0; j < searched; j++) { next[j] += signatures[i][j]; }
             numerals[index] = i;
-            self(self, index + 1, i, next);
+            self(self, index + 1, i, nextBalance, next);
         }
     };
-    choose(choose, 0, 0, {});
+    choose(choose, 0, 0, 0, {});
+}
 
-    bucketBits = 18;
-    while (bucketBits < 24 && (size_t { 1 } << bucketBits) < all.size()) { bucketBits++; }
+void prepareLookup (int balanceMax) {
+    size_t count = 0;
+    forEachEntry(balanceMax, [&] (uint64_t, const auto&) { count++; });
+
+    const int countBits = std::bit_width(count);
+    filterBits = std::clamp(countBits + 3, 24, 28);
+    bucketBits = std::clamp(countBits, 18, 24);
 
     filter.assign(size_t { 1 } << (filterBits - 6), 0);
     bucketStart.assign((size_t { 1 } << bucketBits) + 1, 0);
-    for (const auto& [key, _] : all) {
+    forEachEntry(balanceMax, [&] (uint64_t key, const auto&) {
         const auto bit = key >> (64 - filterBits);
         filter[bit >> 6] |= uint64_t { 1 } << (bit & 63);
         bucketStart[(key >> (64 - bucketBits)) + 1]++;
-    }
+    });
     for (size_t i = 1; i < bucketStart.size(); i++) { bucketStart[i] += bucketStart[i - 1]; }
 
-    entries.resize(all.size());
+    entries.resize(count);
     auto position = bucketStart;
-    for (const auto& [key, value] : all) {
-        entries[position[key >> (64 - bucketBits)]++] = { static_cast<uint32_t>(key), value };
-    }
+    forEachEntry(balanceMax, [&] (uint64_t key, const auto& numerals) {
+        entries[position[key >> (64 - bucketBits)]++] = { static_cast<uint32_t>(key), numerals };
+    });
 }
 
 // The hash only says "maybe": everything is checked again here, letter by letter
@@ -277,12 +409,16 @@ void checkEntry (const Entry& entry, Bytes solution, Bytes sum) {
     }
 }
 
-inline void lookup (Vec solution, Vec sum, Vec need) {
+inline uint64_t getKey (Vec need) {
     constexpr auto low = [] (int bytes) { return bytes >= 8 ? ~uint64_t { 0 } : (uint64_t { 1 } << (8 * bytes)) - 1; };
     const uint64_t a = _mm256_extract_epi64(need, 0) & low(searched);
     const uint64_t b = _mm256_extract_epi64(need, 1) & low(std::max(searched - 8, 0));
+    return hash(a, b, static_cast<uint64_t>(_mm256_extract_epi64(need, 3)) >> 56);
+}
 
-    const auto key = hash(a, b);
+static_assert(balanceLane == 31);
+
+inline void lookup (Vec solution, Vec sum, uint64_t key) {
     const auto bit = key >> (64 - filterBits);
     if (((filter[bit >> 6] >> (bit & 63)) & 1) == 0) { return; }
 
@@ -296,7 +432,7 @@ inline void lookup (Vec solution, Vec sum, Vec need) {
 
 // ---------------------------------------------------------------- search
 
-struct Prefix { Vec solution, sum; int min, max; };
+struct Prefix { Vec solution, sum; Limits limits; };
 
 std::vector<Prefix> prefixes;
 
@@ -306,76 +442,130 @@ inline bool outside (Vec need, Vec max, Vec min, Vec mask) {
 }
 
 // Adds up what each of the letters depth, depth + 1, ... can supply; unrolled at compile time
-template<int depth, typename T>
-[[gnu::always_inline]] inline void addRanges (Vec& max, Vec& min, const T& rangeOf) {
+template<int depth>
+[[gnu::always_inline]] inline void addRanges (Vec& max, Vec& min, const Bytes& from, const Bytes& to) {
     max = min = _mm256_setzero_si256();
     [&]<int... k> (std::integer_sequence<int, k...>) {
         ((
-            max = _mm256_adds_epu8(max, load(rangeOf(depth + k).max)),
-            min = _mm256_adds_epu8(min, load(rangeOf(depth + k).min))
+            max = _mm256_adds_epu8(max, load(numeralRange[from.at[depth + k]][to.at[depth + k]].max)),
+            min = _mm256_adds_epu8(min, load(numeralRange[from.at[depth + k]][to.at[depth + k]].min))
         ), ...);
     }(std::make_integer_sequence<int, letterCount - depth> {});
 }
 
-// Tries all counts between min and max for the letter at index `depth`.
+// Checks if the letters from `depth` on can still supply what is needed and narrows down their limits
+template<int depth>
+[[gnu::always_inline]] inline bool narrow (Vec solution, Vec sum, Limits& limits) {
+    // a letter that is used too many times can never be made up for
+    if (!_mm256_testz_si256(_mm256_subs_epu8(sum, solution), load(exact[depth]))) { return false; }
+
+    const auto one = _mm256_set1_epi8(1);
+    const auto last = _mm256_set1_epi8(static_cast<char>(numeralCount - 1));
+    const auto need = _mm256_sub_epi8(solution, sum);
+    const auto mask = load(fixed[depth]);
+
+    auto lowest = load(limits.min), highest = load(limits.max), zero = load(limits.zero);
+
+    // a letter that is used needs one more, for itself
+    const auto tighten = [&] (Vec max, Vec min) {
+        const auto atLeast = _mm256_adds_epu8(sum, min);
+        zero = _mm256_and_si256(zero, _mm256_cmpeq_epi8(atLeast, _mm256_setzero_si256()));
+        lowest = _mm256_max_epu8(lowest, _mm256_adds_epu8(atLeast, one));
+        highest = _mm256_min_epu8(highest, _mm256_adds_epu8(_mm256_adds_epu8(sum, max), one));
+    };
+
+    tighten(load(supplyMost[depth]), _mm256_setzero_si256());
+
+    // what is found in the first round narrows down the counts of the other letters, so do it once more
+    for (int round = 0; round < 2; round++) {
+        const auto from = store(_mm256_min_epu8(_mm256_andnot_si256(zero, lowest), last));
+        auto to = store(highest);
+        Vec max, min;
+
+        addRanges<depth>(max, min, from, to);
+        if (outside(need, max, min, mask)) { return false; }
+        tighten(max, min);
+
+        if (round == 0) {
+            // the others need at least the lowest balance they can have, which leaves this much for each letter
+            const int spare = _mm256_extract_epi8(need, balanceLane) - _mm256_extract_epi8(min, balanceLane);
+            for (int k = depth; k < letterCount; k++) {
+                to.at[k] = highestFor[std::min(255, spare + numeralRange[from.at[k]][to.at[k]].min.at[balanceLane])];
+            }
+            highest = _mm256_min_epu8(highest, load(to));
+        }
+    }
+
+    limits = { store(lowest), store(highest), store(zero) };
+    return true;
+}
+
+// Tries all counts for the letter at index `depth`.
 // `depth` is a template parameter so that every level gets its own, fully unrolled, function.
 template<int depth, bool collectPrefixes>
-void search (Vec solution, Vec sum, int countFrom, int countTo) {
-    for (int i = countFrom; i <= countTo; i++) {
-        const auto nextSolution = _mm256_add_epi8(solution, load(promised[depth][i]));
-        const auto nextSum = _mm256_add_epi8(sum, load(used[depth][i]));
-        // if a letter is already used too many times this wraps around to a huge number and gets rejected
-        const auto need = _mm256_sub_epi8(nextSolution, nextSum);
+void search (Vec solution, Vec sum, const Limits& limits) {
+    const int countMin = limits.min.at[depth], countMax = limits.max.at[depth];
+    const int countFrom = limits.zero.at[depth] ? 0 : countMin;
 
-        if constexpr (depth + 1 == searched) {
-            lookup(nextSolution, nextSum, need);
-        } else {
-            constexpr int next = depth + 1;
-            const auto mask = load(fixed[next]);
-            const auto soFar = store(nextSum);
-            Vec max, min;
+    if constexpr (depth + 1 == searched) {
+        // memory is slow, so ask for everything first and only then look at it
+        uint64_t keys[numeralCount];
+        for (int i = countFrom; i <= countMax; i = std::max(i + 1, countMin)) {
+            const auto nextSolution = _mm256_add_epi8(solution, load(promised[depth][i]));
+            const auto nextSum = _mm256_add_epi8(sum, load(used[depth][i]));
+            keys[i] = getKey(_mm256_sub_epi8(nextSolution, nextSum));
+            __builtin_prefetch(&filter[keys[i] >> (64 - filterBits) >> 6]);
+        }
+        for (int i = countFrom; i <= countMax; i = std::max(i + 1, countMin)) {
+            const auto nextSolution = _mm256_add_epi8(solution, load(promised[depth][i]));
+            const auto nextSum = _mm256_add_epi8(sum, load(used[depth][i]));
+            lookup(nextSolution, nextSum, keys[i]);
+        }
+    } else {
+        constexpr int next = depth + 1;
 
-            addRanges<next>(max, min, [&] (int k) -> const Range& { return firstRange[next][k][soFar.at[k]]; });
-            if (outside(need, max, min, mask)) { continue; }
+        for (int i = countFrom; i <= countMax; i = std::max(i + 1, countMin)) {
+            const auto nextSolution = _mm256_add_epi8(solution, load(promised[depth][i]));
+            const auto nextSum = _mm256_add_epi8(sum, load(used[depth][i]));
+            auto nextLimits = limits;
 
-            // what was just found narrows down the counts of the remaining letters, so do it once more
-            const auto one = _mm256_set1_epi8(1);
-            const auto atLeast = _mm256_adds_epu8(nextSum, min);
-            const auto isZero = _mm256_cmpeq_epi8(atLeast, _mm256_setzero_si256());
-            const auto last = _mm256_set1_epi8(static_cast<char>(numeralCount - 1));
-            const auto from = store(_mm256_min_epu8(_mm256_adds_epu8(atLeast, _mm256_andnot_si256(isZero, one)), last));
-            const auto to = store(_mm256_min_epu8(_mm256_adds_epu8(_mm256_adds_epu8(nextSum, max), one), last));
-
-            addRanges<next>(max, min, [&] (int k) -> const Range& {
-                return numeralRange[from.at[k]][std::min<int>(to.at[k], countMax[k])];
-            });
-            if (outside(need, max, min, mask)) { continue; }
-
-            const int lowest = soFar.at[next] + store(min).at[next];
-            const int nextFrom = lowest > 0 ? lowest + 1 : 0;
-            const int nextTo = std::min(countMax[next], soFar.at[next] + store(max).at[next] + 1);
+            if (!narrow<next>(nextSolution, nextSum, nextLimits)) { continue; }
 
             if constexpr (collectPrefixes && next == splitDepth) {
-                prefixes.push_back({ nextSolution, nextSum, nextFrom, nextTo });
+                prefixes.push_back({ nextSolution, nextSum, nextLimits });
             } else {
-                search<next, collectPrefixes>(nextSolution, nextSum, nextFrom, nextTo);
+                if constexpr (next > splitDepth && next <= provenUntil) {
+                    if (!prove(next, store(nextSolution), store(nextSum), nextLimits, 3)) { continue; }
+                }
+                search<next, collectPrefixes>(nextSolution, nextSum, nextLimits);
             }
         }
     }
 }
 
 void run (const std::array<int, letterCount>& start) {
-    prepareTables(start);
-    prepareLookup();
-
-    Bytes sum {};
+    Bytes solution {}, sum {};
+    solution.at[balanceLane] = balanceTotal(start);
     for (int j = 0; j < letterCount; j++) { sum.at[j] = start[j]; }
     for (int e = 0; e < totals; e++) {
         for (int j = 0; j < searched - e; j++) { sum.at[letterCount + e] += start[j]; }
     }
 
+    startLimits = {};
+    for (int j = 0; j < letterCount; j++) {
+        startLimits.min.at[j] = 1;
+        startLimits.max.at[j] = numeralCount - 1;
+        startLimits.zero.at[j] = 255;
+    }
+    smallCounts = false;
+    if (!prove(0, solution, sum, startLimits, 100)) { return; }
+    smallCounts = std::all_of(startLimits.max.at, startLimits.max.at + letterCount, [] (auto max) { return max <= 64; });
+
+    prepareTables();
+    prepareLookup(balanceTotal(start));
+
     prefixes.clear();
-    search<0, true>(_mm256_setzero_si256(), load(sum), start[0] > 0 ? start[0] + 1 : 0, countMax[0]);
+    search<0, true>(load(solution), load(sum), startLimits);
 
     std::atomic<size_t> prefixIndex { 0 };
 
@@ -383,8 +573,11 @@ void run (const std::array<int, letterCount>& start) {
         while (true) {
             const auto index = prefixIndex.fetch_add(1);
             if (index >= prefixes.size()) { return; }
-            const auto& prefix = prefixes[index];
-            search<splitDepth, false>(prefix.solution, prefix.sum, prefix.min, prefix.max);
+            auto& prefix = prefixes[index];
+            if (splitDepth <= provenUntil) {
+                if (!prove(splitDepth, store(prefix.solution), store(prefix.sum), prefix.limits, 3)) { continue; }
+            }
+            search<splitDepth, false>(prefix.solution, prefix.sum, prefix.limits);
         }
     };
 

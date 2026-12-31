@@ -71,21 +71,24 @@ void mergeRecorded () {
 
     // search () returns the number of nodes it went through
     replace('void search (Vec solution', 'uint64_t search (Vec solution')
-    replace('    for (int i = countFrom; i <= countTo; i++) {', `    uint64_t nodes = 0;
-    for (int i = countFrom; i <= countTo; i++) {
-        path[depth] = i;
-        const auto solutionsBefore = ownSolutions;`)
-    replace('            lookup(nextSolution, nextSum, need);', `            lookup(nextSolution, nextSum, need);
+    replace('    const int countFrom = limits.zero.at[depth] ? 0 : countMin;', `    const int countFrom = limits.zero.at[depth] ? 0 : countMin;
+    uint64_t nodes = 0;`)
+    replace('            auto nextLimits = limits;', `            auto nextLimits = limits;
+            path[depth] = i;
+            const auto solutionsBefore = ownSolutions;`)
+    replace('            lookup(nextSolution, nextSum, keys[i]);', `            path[depth] = i;
+            const auto solutionsBefore = ownSolutions;
+            lookup(nextSolution, nextSum, keys[i]);
             ownLevels[searched]++;
             nodes++;
             if (ownSolutions > solutionsBefore) { record(searched, { 1, ownSolutions - solutionsBefore }); }`)
-    replace('                prefixes.push_back({ nextSolution, nextSum, nextFrom, nextTo });', `                prefixes.push_back({ nextSolution, nextSum, nextFrom, nextTo, path });
+    replace('                prefixes.push_back({ nextSolution, nextSum, nextLimits });', `                prefixes.push_back({ nextSolution, nextSum, nextLimits, path });
                 ownLevels[next]++;`)
-    replace(`                search<next, collectPrefixes>(nextSolution, nextSum, nextFrom, nextTo);
+    replace(`                search<next, collectPrefixes>(nextSolution, nextSum, nextLimits);
             }
         }
     }
-`, `                const auto size = 1 + search<next, collectPrefixes>(nextSolution, nextSum, nextFrom, nextTo);
+`, `                const auto size = 1 + search<next, collectPrefixes>(nextSolution, nextSum, nextLimits);
                 ownLevels[next]++;
                 nodes += size;
                 if constexpr (!collectPrefixes) { record(next, { size, ownSolutions - solutionsBefore }); }
@@ -96,14 +99,16 @@ void mergeRecorded () {
 `)
 
     // branches above the point where the work is split between threads are put together afterwards
-    replace('struct Prefix { Vec solution, sum; int min, max; };',
-        'struct Prefix { Vec solution, sum; int min, max; std::array<uint8_t, searched> path; };')
+    replace('struct Prefix { Vec solution, sum; Limits limits; };',
+        'struct Prefix { Vec solution, sum; Limits limits; std::array<uint8_t, searched> path; };')
     replace('    std::atomic<size_t> prefixIndex { 0 };', `    std::atomic<size_t> prefixIndex { 0 };
     std::vector<Size> sizes(prefixes.size());`)
     replace('if (index >= prefixes.size()) { return; }', 'if (index >= prefixes.size()) { mergeRecorded(); return; }')
-    replace('            search<splitDepth, false>(prefix.solution, prefix.sum, prefix.min, prefix.max);', `            path = prefix.path;
+    replace('            auto& prefix = prefixes[index];', `            auto& prefix = prefixes[index];
+            sizes[index] = { 1, 0 }; // stays like this if there turns out to be nothing after it`)
+    replace('            search<splitDepth, false>(prefix.solution, prefix.sum, prefix.limits);', `            path = prefix.path;
             const auto solutionsBefore = ownSolutions;
-            const auto nodes = 1 + search<splitDepth, false>(prefix.solution, prefix.sum, prefix.min, prefix.max);
+            const auto nodes = 1 + search<splitDepth, false>(prefix.solution, prefix.sum, prefix.limits);
             sizes[index] = { nodes, ownSolutions - solutionsBefore };`)
     replace('    for (auto& thread : threads) { thread.join(); }', `    for (auto& thread : threads) { thread.join(); }
 

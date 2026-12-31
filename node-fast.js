@@ -11,12 +11,14 @@ const os = require('os')
 const { prepare } = require('./src/runner/common')
 
 // The order in which letters are searched and how many of the last ones are looked up instead.
-// Found with tools/tune.js; these only affect the speed, all solutions are found regardless.
+// `provenUntil` is optional: up to how many chosen letters it is worth to prove tighter limits for the counts of the
+// others. That takes time as well, so it only pays off for the largest searches.
+// The orders were found with tools/tune.js; all of this only affects the speed, all solutions are found regardless.
 const tunings = {
     english: { order: 'xohvysrwgenftuli', lookedUp: 5 },
-    french: { order: 'cfhpvoadeuisrqngzxt', lookedUp: 6 },
+    french: { order: 'cfhpvoadeuisrqngzxt', lookedUp: 7 },
     italian: { order: 'srdvoqeicatnu', lookedUp: 4 },
-    latin: { order: 'xpvqasodngecumrti', lookedUp: 6 },
+    latin: { order: 'xpvqasodngecumrti', lookedUp: 7 },
     romanian: { order: 'ătușircepzaosnd', lookedUp: 6 },
 }
 
@@ -24,14 +26,14 @@ function getTuning (language, letters) {
     const tuning = tunings[language]
 
     if (tuning != null && [...tuning.order].sort().join() === [...letters].sort().join()) {
-        return { order: [...tuning.order], lookedUp: tuning.lookedUp }
+        return { order: [...tuning.order], lookedUp: tuning.lookedUp, provenUntil: tuning.provenUntil ?? 0 }
     }
 
     // not tuned: most frequent letters first
-    return { order: [...letters].reverse(), lookedUp: Math.max(1, Math.min(5, letters.length - 5)) }
+    return { order: [...letters].reverse(), lookedUp: Math.max(1, Math.min(5, letters.length - 5)), provenUntil: 0 }
 }
 
-function generateData ({ letters, signatures, countStartMin, countStartRest }, { order, lookedUp }, threadCount) {
+function generateData ({ letters, signatures, countStartMin, countStartRest }, { order, lookedUp, provenUntil }, threadCount) {
     const indices = order.map((letter) => letters.indexOf(letter))
     const starts = countStartRest.map((rest) => indices.map((index) => countStartMin[index] + rest[index]))
 
@@ -47,6 +49,7 @@ function generateData ({ letters, signatures, countStartMin, countStartRest }, {
         `constexpr int letterCount = ${letters.length};`,
         `constexpr int numeralCount = ${signatures.length};`,
         `constexpr int lookedUp = ${lookedUp};`,
+        `constexpr int provenUntil = ${provenUntil};`,
         `constexpr int threadCount = ${threadCount};`,
         `constexpr std::array<int, letterCount> outputIndex { ${indices.join(', ')} };`,
         ...stringifyArray('uint8_t', 'signatures', signatures.map((signature) => indices.map((index) => signature[index]))),
