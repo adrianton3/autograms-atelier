@@ -1,6 +1,6 @@
 'use strict'
 
-// Usage: node endings/tree.js [finnish | swedish]
+// Usage: node endings/tree.js [dutch | finnish | swedish]
 //
 // Adds the search tree of a language to ../trees.html; see ../tools/trees.js for the other languages.
 // Finnish takes about 6 minutes.

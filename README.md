@@ -1,4 +1,4 @@
-Find autograms and reflexicons in Danish, English, Esperanto, French, German, Italian, Latin, Romanian, Russian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
+Find autograms and reflexicons in Danish, English, Esperanto, French, German, Italian, Latin, Romanian, Russian, Spanish and Turkish, and reflexicons in Dutch, Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -191,13 +191,13 @@ tre @
 ```
 
 As soon as it is chosen how many letters of each ending are used, all the endings together are known, so for the rest of
-the search they are the same as the text around the list. The numerals of Finnish and Swedish can be searched like those
-of the other languages, `node by-numeral/list.js finnish` prints them.
+the search they are the same as the text around the list. The numerals of Dutch, Finnish and Swedish can be searched like
+those of the other languages, `node by-numeral/list.js finnish` prints them.
 
-### Finnish and Swedish
+### Dutch, Finnish and Swedish
 
-In these languages the ending depends on the letter that is counted: it is "två i:n" but "två f" in Swedish, and
-"kaksi a:ta" but "kaksi n:ää" in Finnish. Besides the search from above they have a complete search of their own, so that
+In these languages the ending depends on the letter that is counted: it is "twee a's" but "twee s'en" in Dutch, "två i:n"
+but "två f" in Swedish, and "kaksi a:ta" but "kaksi n:ää" in Finnish. Besides the search from above they have a complete search of their own, so that
 it doesn't slow down the other languages:
 
 ```
@@ -208,10 +208,15 @@ It works like the first complete search but it only finds reflexicons, not whole
 
 | language | reflexicons | without fillers | seconds | by numeral |
 |----------|------------:|----------------:|--------:|-----------:|
+| Dutch    |           8 |               3 |     1.2 |       0.02 |
 | Finnish  |           2 |               1 |     330 |          9 |
 | Swedish  |          73 |               1 |     0.4 |       0.02 |
 
 The Swedish one without fillers is the one that was already known, see below; now it is certain that it is the only one.
+
+In Dutch only s and x get 'en here, as the [official advice](https://taaladvies.net/caoen-of-caos/) says. Some also write
+f'en, l'en, m'en, n'en, r'en and z'en. That gives other reflexicons, and again three of them have no fillers: the ones that
+[Bob Lucassen](https://unnecessarilycomplicatedblog.wordpress.com/2018/08/02/reflexicons/) found in 2018.
 
 ### Search trees
 
@@ -223,6 +228,7 @@ To draw them again:
 
 ```
 node tools/trees.js
+node endings/tree.js dutch
 node endings/tree.js swedish
 node endings/tree.js finnish
 ```
@@ -275,6 +281,14 @@ https://adrianton3.github.io/autograms/bench.html
 > Tyve e'er, to f'er, to k'er, to m'er, tre n'er, seks o'er, femten r'er, tre s'er, tretten t'er, to v'er, to y'er
 
 > Femogtyve e'er, fem f'er, to g'er, fire i'er, to k'er, tre m'er, fire n'er, seks o'er, nitten r'er, tre s'er, tretten t'er, to v'er, to y'er
+
+#### Dutch reflexicons
+
+> Drie d's, tweeëntwintig e's, twee f's, drie g's, tien i's, twee j's, negen n's, vijf r's, veertien s'en, tien t's, vier v's, zes w's, twee z's
+
+> Vier a's, vier c's, drie d's, achttien e's, vier h's, acht i's, zeven n's, zeven r's, dertien s'en, zeven t's, acht v's, twee w's, vier z's
+
+> Vijf a's, drie c's, vier d's, vijftien e's, zes f's, drie h's, twaalf i's, vijf j's, twee l's, vijf n's, zes r's, achttien s'en, zeven t's, acht v's, drie w's, vier z's
 
 #### Esperanto reflexicon
 
