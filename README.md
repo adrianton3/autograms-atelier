@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, French, German, Italian, Latin, Romanian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
+Find autograms and reflexicons in English, Esperanto, French, German, Italian, Latin, Romanian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -44,16 +44,17 @@ already promised, or would supply too many of them
 
 + all letters are processed at once using AVX2 instructions, so it needs a CPU that has them
 
-| language | reflexicons | without fillers | seconds |
-|----------|------------:|----------------:|--------:|
-| English  |          14 |               3 |     0.1 |
-| French   |        3802 |               4 |     0.8 |
-| German   |        4242 |               1 |      11 |
-| Italian  |           3 |               3 |    0.02 |
-| Latin    |           3 |               3 |     3.5 |
-| Romanian |           1 |               1 |     0.5 |
-| Spanish  |           6 |               1 |     0.9 |
-| Turkish  |        1852 |              10 |     4.2 |
+| language  | reflexicons | without fillers | seconds |
+|-----------|------------:|----------------:|--------:|
+| English   |          14 |               3 |     0.1 |
+| Esperanto |           1 |               1 |    0.03 |
+| French    |        3802 |               4 |     0.8 |
+| German    |        4242 |               1 |      11 |
+| Italian   |           3 |               3 |    0.02 |
+| Latin     |           3 |               3 |     3.5 |
+| Romanian  |           1 |               1 |     0.5 |
+| Spanish   |           6 |               1 |     0.9 |
+| Turkish   |        1852 |              10 |     4.2 |
 
 A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
 the same CPU as above and with 16 threads.
@@ -89,15 +90,16 @@ After choosing the counts of a few letters it is known how many of each of those
 have to supply. All combinations that they are able to supply are listed in advance, in a table for every step of the
 search, so recognizing a dead end takes a single lookup. The Sega Genesis version below works in a similar way.
 
-| language | complete search | with tables |
-|----------|----------------:|------------:|
-| English  |             0.1 |        0.05 |
-| French   |             0.8 |         0.3 |
-| Italian  |            0.02 |        0.02 |
-| Latin    |             3.5 |         2.5 |
-| Romanian |             0.5 |         0.2 |
-| Spanish  |             0.9 |         1.9 |
-| Turkish  |             4.2 |         1.3 |
+| language  | complete search | with tables |
+|-----------|----------------:|------------:|
+| English   |             0.1 |        0.05 |
+| Esperanto |            0.03 |        0.04 |
+| French    |             0.8 |         0.3 |
+| Italian   |            0.02 |        0.02 |
+| Latin     |             3.5 |         2.5 |
+| Romanian  |             0.5 |         0.2 |
+| Spanish   |             0.9 |         1.9 |
+| Turkish   |             4.2 |         1.3 |
 
 These are seconds, on the same CPU and including the time it takes to make the tables. Making them
 takes 1.1 seconds for Spanish, longer than its whole complete search. German is missing because it has too many letters
@@ -191,6 +193,10 @@ to find than the ones in the other available languages.
 https://adrianton3.github.io/autograms/bench.html
 
 ### Autograms found by this project
+
+#### Esperanto reflexicon
+
+> Du a-oj, ok d-oj, sep e-oj, du i-oj, dek kvar j-oj, ses k-oj, dek ses o-oj, du p-oj, tri r-oj, ok s-oj, du t-oj, ses u-oj, du v-oj
 
 #### Finnish reflexicon
 
