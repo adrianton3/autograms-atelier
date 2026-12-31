@@ -22,6 +22,42 @@ Numeral signatures, search spans and other data used to direct the search is com
 as in the web version (this time using node) and from this a cpp file is generated which is then fed to a c++ compiler. The same data could be obtained entirely at compile-time in c++ with `constexpr` and friends but the
 JavaScript logic was already tried and tested and works just fine.
 
+### Complete search
+
+There is also a second native version that goes through the whole search space, so it finds every reflexicon
+that can be written with the numerals of a language:
+
+```
+node node-fast.js romanian && ./fast.out
+```
+
+It still picks the count of one letter at a time, but
+
++ a branch is dropped as soon as the numerals that are still to be chosen can't supply the letters that were
+already promised, or would supply too many of them
+
++ the last few letters are not searched, they are looked up in a table
+
++ all letters are processed at once using AVX2 instructions, so it needs a CPU that has them
+
+| language | reflexicons | without fillers | seconds |
+|----------|------------:|----------------:|--------:|
+| English  |          14 |               3 |     0.2 |
+| French   |        3802 |               4 |     4.4 |
+| Italian  |           3 |               3 |    0.03 |
+| Latin    |           3 |               3 |     8.2 |
+| Romanian |           1 |               1 |     0.9 |
+
+A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
+the same CPU as above and with 16 threads.
+
+How long it takes depends a lot on which letters go first. The tuner looks for good orders by changing them bit by bit
+and estimating how large the search would get:
+
+```
+node tools/tune.js romanian
+```
+
 ### Web benchmark
 
 There is also a more static page that just logs the time it takes to find the Romanian reflexicon.
