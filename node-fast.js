@@ -19,7 +19,7 @@ const tunings = {
     french: { order: 'cfhpvoadeuisrqngzxt', lookedUp: 7 },
     german: { order: 'rgfnzßesiwdulhctübavö', lookedUp: 10, provenUntil: 5 },
     italian: { order: 'srdvoqeicatnu', lookedUp: 4 },
-    latin: { order: 'xpvqasodngecumrti', lookedUp: 7 },
+    latin: { order: 'asxqpdvrgcmntieuo', lookedUp: 7 },
     romanian: { order: 'ătușircepzaosnd', lookedUp: 6 },
 }
 

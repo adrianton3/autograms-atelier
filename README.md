@@ -63,8 +63,7 @@ whether that can happen, and up to where to add more:
 node tools/numerals.js
 ```
 
-English, Italian and Latin stop a bit too early to be sure, but searching with longer lists didn't turn up any more
-reflexicons.
+English and Italian stop a bit too early to be sure, but searching with longer lists didn't turn up any more reflexicons.
 
 How long it takes depends a lot on which letters go first. The tuner looks for good orders by changing them bit by bit
 and estimating how large the search would get:
@@ -90,7 +89,7 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 | English  |             0.1 |        0.05 |
 | French   |             0.8 |         0.3 |
 | Italian  |            0.02 |        0.02 |
-| Latin    |             3.5 |         0.5 |
+| Latin    |             3.5 |         2.5 |
 | Romanian |             0.5 |         0.2 |
 
 These are seconds, on the same CPU and including the time it takes to make the tables. German is missing because it has
