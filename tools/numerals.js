@@ -21,11 +21,11 @@ const { prepare } = require('../src/runner/common')
 // most 50% longer than the longest one in the list, plus once more that length whenever the value doubles.
 // The same goes for how many times they contain a letter, with 2 more to spare: "forty-one" is the first one
 // in English with two o's. This holds for the numerals up to 199 in all languages available here, no matter
-// where the list is cut off, as long as it has the irregular ones at the start.
+// where the list is cut off, as long as it goes up to `listedMin`: German gets a lot longer from 21 on.
 const growth = (value, listed) => 1.5 + Math.log2(value / listed)
 const guessMax = (max, value, listed) => Math.floor(max * growth(value, listed))
 const spareLetters = 2
-const listedMin = 20
+const listedMin = 21
 const newLettersMax = 2 // letters that only show up in numerals that are not in the list
 
 const sum = (values) => values.reduce((a, b) => a + b, 0)

@@ -19,7 +19,7 @@ const { generateInput } = require('./tune')
 
 const execFileAsync = promisify(execFile)
 
-const secondsMax = 15
+const secondsMax = 30
 const samplingSeconds = 6
 const samplingRuns = 3
 const branchesMax = 15000 // per level; anything smaller than 1/15000 of the tree is drawn as leaves

@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, French, Italian, Latin and Romanian.
+Find autograms and reflexicons in English, French, German, Italian, Latin and Romanian.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -48,6 +48,7 @@ already promised, or would supply too many of them
 |----------|------------:|----------------:|--------:|
 | English  |          14 |               3 |     0.1 |
 | French   |        3802 |               4 |     0.8 |
+| German   |        4242 |               1 |      11 |
 | Italian  |           3 |               3 |    0.02 |
 | Latin    |           3 |               3 |     3.5 |
 | Romanian |           1 |               1 |     0.5 |
@@ -92,7 +93,8 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 | Latin    |             3.5 |         0.5 |
 | Romanian |             0.5 |         0.2 |
 
-These are seconds, on the same CPU and including the time it takes to make the tables.
+These are seconds, on the same CPU and including the time it takes to make the tables. German is missing because it has
+too many letters for this: its tables would take many GB of memory, so use the complete search from above for it.
 
 It can also look for whole sentences; `|` is where the list of letters goes:
 
@@ -159,6 +161,10 @@ to find than the ones in the other available languages.
 https://adrianton3.github.io/autograms/bench.html
 
 ### Autograms found by this project
+
+#### German reflexicon
+
+> Drei b, drei c, vier d, sechzehn e, fünf f, fünf h, zehn i, sieben n, sieben r, sechs s, drei ü, vier v, zwei w, vier z
 
 #### Latin reflexicon
 

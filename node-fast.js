@@ -17,6 +17,7 @@ const { prepare } = require('./src/runner/common')
 const tunings = {
     english: { order: 'xohvysrwgenftuli', lookedUp: 5 },
     french: { order: 'cfhpvoadeuisrqngzxt', lookedUp: 7 },
+    german: { order: 'rgfnzßesiwdulhctübavö', lookedUp: 10, provenUntil: 5 },
     italian: { order: 'srdvoqeicatnu', lookedUp: 4 },
     latin: { order: 'xpvqasodngecumrti', lookedUp: 7 },
     romanian: { order: 'ătușircepzaosnd', lookedUp: 6 },

@@ -358,7 +358,9 @@ struct Table {
     }
 };
 
-constexpr double additionsMax = 2e9;
+// Tables that take more work than this are not made because they could use up all the memory; the search then
+// has to do with bounds for the first letters, which is a lot slower
+constexpr double additionsMax = 3e8;
 
 // A table only depends on which letters are left, not on their order. This makes it possible to reuse tables
 // while looking for a good order.
@@ -694,12 +696,18 @@ void tune (const Order& initial, const Ranges& ranges, const std::vector<Start>&
     std::mutex mutex;
     std::vector<std::pair<double, Order>> best;
     size_t attempts = 0;
+    const double initialCost = getCost(initial, tables, allStarts, 1e9);
     const double until = elapsed() + seconds;
+
+    if (initialCost == std::numeric_limits<double>::infinity()) {
+        std::cout << "some tables would be too large, so orders can't be compared" << std::endl;
+        return;
+    }
 
     parallel(threadCount, threadCount, [&] (size_t index) {
         std::mt19937 random(index);
         auto order = initial;
-        double cost = getCost(order, tables, allStarts, 1e9);
+        double cost = initialCost;
 
         while (elapsed() < until) {
             auto candidate = order;
@@ -788,6 +796,10 @@ int main (int argc, char** argv) {
     const auto plan = std::make_unique<Plan>();
     plan->prepare(order, tables, threadCount, false, std::numeric_limits<double>::infinity());
     const auto tablesTime = elapsed();
+
+    if (plan->tablesFrom > 1) {
+        std::cerr << "tables for the first " << plan->tablesFrom - 1 << " letters would be too large, this can take very long" << std::endl;
+    }
 
     size_t count = 0;
     if (starts.size() < threadCount) {
