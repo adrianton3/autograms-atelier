@@ -30,9 +30,11 @@
 	}
 
 	function getSignature (letters, numeral) {
+		const numeralLower = numeral.toLowerCase()
+
 		return new Int8Array(letters.map((letter) => {
 			const regex = new RegExp(letter, 'g')
-			const match = numeral.match(regex)
+			const match = numeralLower.match(regex)
 
 			return match != null ? match.length : 0
 		}))
