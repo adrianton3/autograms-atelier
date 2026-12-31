@@ -21,6 +21,7 @@ const tunings = {
     italian: { order: 'srdvoqeicatnu', lookedUp: 4 },
     latin: { order: 'asxqpdvrgcmntieuo', lookedUp: 7 },
     romanian: { order: 'ătușircepzaosnd', lookedUp: 6 },
+    spanish: { order: 'hqaslyetzvnuodric', lookedUp: 5 },
 }
 
 function getTuning (language, letters) {

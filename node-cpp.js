@@ -28,6 +28,7 @@ const languages = {
     italian: require('./languages/italian'),
     latin: require('./languages/latin'),
     romanian: require('./languages/romanian'),
+    spanish: require('./languages/spanish'),
 }
 
 const parameters = {

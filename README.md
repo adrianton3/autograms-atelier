@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, French, German, Italian, Latin and Romanian, and reflexicons in Finnish and Swedish.
+Find autograms and reflexicons in English, French, German, Italian, Latin, Romanian and Spanish, and reflexicons in Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -52,9 +52,13 @@ already promised, or would supply too many of them
 | Italian  |           3 |               3 |    0.02 |
 | Latin    |           3 |               3 |     3.5 |
 | Romanian |           1 |               1 |     0.5 |
+| Spanish  |           6 |               1 |     0.9 |
 
 A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
 the same CPU as above and with 16 threads.
+
+The web version and the first native version take a long time to get to a Spanish solution, so use one of the complete
+searches for it.
 
 If the numerals of a language don't go high enough then reflexicons with larger counts could be missed. This tells
 whether that can happen, and up to where to add more:
@@ -74,7 +78,7 @@ node tools/tune.js romanian
 
 ### Complete search with tables
 
-This one also finds everything, but it is faster:
+This one also finds everything, and it is faster for most languages:
 
 ```
 node node-tables.js romanian && ./tables.out
@@ -91,9 +95,11 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 | Italian  |            0.02 |        0.02 |
 | Latin    |             3.5 |         2.5 |
 | Romanian |             0.5 |         0.2 |
+| Spanish  |             0.9 |         1.9 |
 
-These are seconds, on the same CPU and including the time it takes to make the tables. German is missing because it has
-too many letters for this: its tables would take many GB of memory, so use the complete search from above for it.
+These are seconds, on the same CPU and including the time it takes to make the tables. Making them
+takes 1.1 seconds for Spanish, longer than its whole complete search. German is missing because it has too many letters
+for this: its tables would take many GB of memory, so use the complete search from above for it.
 
 It can also look for whole sentences; `|` is where the list of letters goes:
 
@@ -203,6 +209,10 @@ https://adrianton3.github.io/autograms/bench.html
 > Șase a-uri, cinci ă-uri, un â, un b, unsprezece c-uri, trei d-uri, nouăsprezece e-uri, un f, un g, un h, treizecișiunu i-uri, un î, un j, un k, un l, un m, douăzecișitrei n-uri, șase o-uri, șapte p-uri, un q, douăzecișitrei r-uri, cinci s-uri, opt ș-uri, nouă t-uri, un ț, patruzeci u-uri, un v, un w, un x, un y, șapte z-uri
 
 > Fraza aceasta include zece a-uri, opt ă-uri, unsprezece c-uri, șapte d-uri, douăzecișiunu e-uri, douăzecișinouă i-uri, șase n-uri, zece o-uri, șapte p-uri, douăzecișitrei r-uri, patru s-uri, opt ș-uri, nouă t-uri, treizeci u-uri, două f-uri, două l-uri și zece z-uri.
+
+#### Spanish reflexicon
+
+> Diecinueve letras a, diez letras c, diez letras d, treinta y ocho letras e, dos letras h, veinte letras i, diecisiete letras l, diez letras n, nueve letras o, diecinueve letras r, veintidós letras s, veinticinco letras t, cinco letras u, siete letras v, dos letras y, cuatro letras z
 
 #### Swedish reflexicon
 

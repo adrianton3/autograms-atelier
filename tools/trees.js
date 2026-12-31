@@ -20,6 +20,7 @@ const { generateInput } = require('./tune')
 
 const execFileAsync = promisify(execFile)
 
+const compilingMax = 4 // at the same time, each of them needs about 400 MB
 const secondsMax = 30
 const samplingSeconds = 6
 const samplingRuns = 3
@@ -245,10 +246,12 @@ async function main () {
     try {
         console.log('compiling...')
         const samplerPath = path.join(directory, 'original')
-        const [builds] = await Promise.all([
-            Promise.all(languages.map((language) => build(language, directory))),
-            compile(path.join(__dirname, 'trees-original.cpp'), samplerPath),
-        ])
+        await compile(path.join(__dirname, 'trees-original.cpp'), samplerPath)
+        const builds = []
+        for (let i = 0; i < languages.length; i += compilingMax) {
+            const batch = languages.slice(i, i + compilingMax)
+            builds.push(...await Promise.all(batch.map((language) => build(language, directory))))
+        }
 
         console.log('sampling the original search...')
         const olds = await Promise.all(builds.map((built) => sampleOriginal(samplerPath, built)))
