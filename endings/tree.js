@@ -73,7 +73,7 @@ async function main () {
         const large = branches.filter(([, , nodes, solutions]) => nodes >= wanted || solutions > 0)
 
         const tree = describeTree(name, tuning.order.join(''), levels, large, old)
-        console.log(`${name}: ${tree.total} nodes, ${tree.sols} reflexicons`)
+        console.log(`${name}: ${tree.total} nodes, ${tree.sols} reflexicons, ${tree.pure} without fillers`)
         writePage([tree], (other) => other.name !== tree.name)
     } finally {
         fs.rmSync(directory, { recursive: true })

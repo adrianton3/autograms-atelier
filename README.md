@@ -132,8 +132,8 @@ The Swedish one without fillers is the one that was already known, see below; no
 ### Search trees
 
 Open `trees.html` in a browser to see what the complete search goes through, drawn as a tree for every language. Every
-fork is a choice for the count of a letter and the purple dots are the reflexicons. It also shows how much smaller
-these trees are than the ones of the original search.
+fork is a choice for the count of a letter. The pink dots are the reflexicons without fillers and the purple ones those
+with fillers. It also shows how much smaller these trees are than the ones of the original search.
 
 To draw them again:
 

@@ -42,14 +42,23 @@ function addRecording (source, runCall = 'run(starts[0]);') {
     replace('std::mutex outputMutex;', `
 std::mutex outputMutex;
 
-struct Size { uint64_t nodes, solutions; };
+struct Size {
+    uint64_t nodes, solutions, pure; // pure: solutions without fillers
+
+    Size& operator+= (const Size& other) {
+        nodes += other.nodes;
+        solutions += other.solutions;
+        pure += other.pure;
+        return *this;
+    }
+};
 struct Branch { Size size; int depth; std::array<uint8_t, searched> path; };
 
 uint64_t nodesMin = ~uint64_t { 0 }; // branches with fewer nodes are only recorded if they have solutions
 uint64_t levels[searched + 1];
 std::vector<Branch> branches;
 
-thread_local uint64_t ownSolutions;
+thread_local uint64_t ownSolutions, ownPure;
 thread_local uint64_t ownLevels[searched + 1];
 thread_local std::vector<Branch> ownBranches;
 thread_local std::array<uint8_t, searched> path;
@@ -67,7 +76,9 @@ void mergeRecorded () {
 
     // count the solutions instead of printing them
     const printFrom = source.indexOf('    std::scoped_lock lock { outputMutex };\n    solutionCount++;')
-    replace(source.slice(printFrom, source.indexOf('\n}\n', printFrom)), '    ownSolutions++;')
+    // a letter that is there only once is a filler ("one x"): it does not appear anywhere but in its own entry
+    replace(source.slice(printFrom, source.indexOf('\n}\n', printFrom)), `    ownSolutions++;
+    if (std::none_of(solution, solution + letterCount, [] (auto count) { return count == 1; })) { ownPure++; }`)
 
     // search () returns the number of nodes it went through
     replace('void search (Vec solution', 'uint64_t search (Vec solution')
@@ -75,13 +86,13 @@ void mergeRecorded () {
     uint64_t nodes = 0;`)
     replace('            auto nextLimits = limits;', `            auto nextLimits = limits;
             path[depth] = i;
-            const auto solutionsBefore = ownSolutions;`)
+            const auto solutionsBefore = ownSolutions, pureBefore = ownPure;`)
     replace('            lookup(nextSolution, nextSum, keys[i]);', `            path[depth] = i;
-            const auto solutionsBefore = ownSolutions;
+            const auto solutionsBefore = ownSolutions, pureBefore = ownPure;
             lookup(nextSolution, nextSum, keys[i]);
             ownLevels[searched]++;
             nodes++;
-            if (ownSolutions > solutionsBefore) { record(searched, { 1, ownSolutions - solutionsBefore }); }`)
+            if (ownSolutions > solutionsBefore) { record(searched, { 1, ownSolutions - solutionsBefore, ownPure - pureBefore }); }`)
     replace('                prefixes.push_back({ nextSolution, nextSum, nextLimits });', `                prefixes.push_back({ nextSolution, nextSum, nextLimits, path });
                 ownLevels[next]++;`)
     replace(`                search<next, collectPrefixes>(nextSolution, nextSum, nextLimits);
@@ -91,7 +102,7 @@ void mergeRecorded () {
 `, `                const auto size = 1 + search<next, collectPrefixes>(nextSolution, nextSum, nextLimits);
                 ownLevels[next]++;
                 nodes += size;
-                if constexpr (!collectPrefixes) { record(next, { size, ownSolutions - solutionsBefore }); }
+                if constexpr (!collectPrefixes) { record(next, { size, ownSolutions - solutionsBefore, ownPure - pureBefore }); }
             }
         }
     }
@@ -105,11 +116,11 @@ void mergeRecorded () {
     std::vector<Size> sizes(prefixes.size());`)
     replace('if (index >= prefixes.size()) { return; }', 'if (index >= prefixes.size()) { mergeRecorded(); return; }')
     replace('            auto& prefix = prefixes[index];', `            auto& prefix = prefixes[index];
-            sizes[index] = { 1, 0 }; // stays like this if there turns out to be nothing after it`)
+            sizes[index] = { 1, 0, 0 }; // stays like this if there turns out to be nothing after it`)
     replace('            search<splitDepth, false>(prefix.solution, prefix.sum, prefix.limits);', `            path = prefix.path;
-            const auto solutionsBefore = ownSolutions;
+            const auto solutionsBefore = ownSolutions, pureBefore = ownPure;
             const auto nodes = 1 + search<splitDepth, false>(prefix.solution, prefix.sum, prefix.limits);
-            sizes[index] = { nodes, ownSolutions - solutionsBefore };`)
+            sizes[index] = { nodes, ownSolutions - solutionsBefore, ownPure - pureBefore };`)
     replace('    for (auto& thread : threads) { thread.join(); }', `    for (auto& thread : threads) { thread.join(); }
 
     for (int depth = 1; depth <= splitDepth; depth++) {
@@ -117,8 +128,7 @@ void mergeRecorded () {
             path = prefixes[from].path;
             Size size {};
             while (to < prefixes.size() && std::equal(path.begin(), path.begin() + depth, prefixes[to].path.begin())) {
-                size.nodes += sizes[to].nodes;
-                size.solutions += sizes[to].solutions;
+                size += sizes[to];
                 to++;
             }
             record(depth, size);
@@ -142,7 +152,7 @@ void mergeRecorded () {
         return order < 0;
     });
     for (const auto& [size, depth, path] : branches) {
-        std::cout << depth << " " << int { path[depth - 1] } << " " << size.nodes << " " << size.solutions << "\\n";
+        std::cout << depth << " " << int { path[depth - 1] } << " " << size.nodes << " " << size.solutions << " " << size.pure << "\\n";
     }
 }
 `
@@ -192,7 +202,7 @@ async function recordTree ({ language, order, searchPath }, old) {
 
 // What the page needs to know about a tree
 function describeTree (language, order, levels, branches, old) {
-    const sols = branches.reduce((sum, [depth, , , solutions]) => depth === 1 ? sum + solutions : sum, 0)
+    const sumOf = (column) => branches.reduce((sum, branch) => branch[0] === 1 ? sum + branch[column] : sum, 0)
 
     return {
         name: language[0].toUpperCase() + language.slice(1),
@@ -200,8 +210,9 @@ function describeTree (language, order, levels, branches, old) {
         total: levels.reduce((sum, count) => sum + count, 0),
         levels,
         old,
-        sols,
-        nodes: branches.map((branch) => branch.map((value) => value.toString(36)).join(',').replace(/,0$/, ',')).join(';'),
+        sols: sumOf(3),
+        pure: sumOf(4),
+        nodes: branches.map((branch) => branch.map((value) => value.toString(36)).join(',').replace(/(,0)+$/, '')).join(';'),
     }
 }
 
@@ -247,7 +258,7 @@ async function main () {
         for (const [index, built] of builds.entries()) {
             try {
                 const tree = await recordTree(built, olds[index])
-                console.log(`${built.language}: ${tree.total} nodes, ${tree.sols} reflexicons`)
+                console.log(`${built.language}: ${tree.total} nodes, ${tree.sols} reflexicons, ${tree.pure} without fillers`)
                 trees.push(tree)
             } catch (error) {
                 if (!error.killed) { throw error }

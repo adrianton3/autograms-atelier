@@ -15,6 +15,7 @@
     --wood: #6b5646;
     --leaf: #008a17;
     --fruit: #6a4ce2;
+    --pure: #f25f9a;
     --old: #c9c9c4;
     --focus: #257de0;
 }
@@ -30,6 +31,7 @@
         --wood: #a88e79;
         --leaf: #0aac23;
         --fruit: #9887ef;
+        --pure: #ff9cc4;
         --old: #4a4a4a;
         --focus: #338ced;
     }
@@ -52,8 +54,7 @@ p { margin: 0 0 12px; max-width: 72ch; color: var(--ink2); }
 
 /* the small trees at the top */
 .pick {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    display: grid; /* arrangeButtons () sets the columns */
     gap: 10px;
     margin: 20px 0 10px;
 }
@@ -153,7 +154,8 @@ and spread out is artistic freedom.</p>
 <div class="legend">
 <span><i style="width:22px;height:6px;border-radius:3px;background:var(--wood)"></i>Branch: its cross-section matches the nodes it carries</span>
 <span><i style="width:9px;height:6px;border-radius:50%;background:var(--leaf)"></i><span id="leafkey"></span></span>
-<span><i style="width:10px;height:10px;border-radius:50%;background:var(--fruit)"></i>Reflexicon, and the branches leading to it</span>
+<span><i style="width:10px;height:10px;border-radius:50%;background:var(--pure)"></i>Reflexicon without fillers, and the branches leading to it: <span id="purekey"></span></span>
+<span><i style="width:10px;height:10px;border-radius:50%;background:var(--fruit)"></i>Reflexicon with fillers like “one x”, where x does not appear anywhere else: <span id="fruitkey"></span></span>
 </div>
 </div>
 <p id="how">Point at a branch to see the choices that lead there. With the keyboard: focus the tree and use the arrow keys.</p>
@@ -178,8 +180,9 @@ new one is counted exactly.</p>
 //   name, order: the letters in the order they are searched
 //   total, levels: number of nodes in the whole tree and on every level
 //   old: the same for the original search (estimated)
-//   sols: number of reflexicons
-//   nodes: the branches as "depth,count,size,reflexicons;..." in base 36, parents before their children
+//   sols, pure: number of reflexicons, and how many of them have no fillers
+//   nodes: the branches as "depth,count,size,sols,pure;..." in base 36, parents before their children; zeros at the
+//     end of a branch are left out
 const DATA = /*DATA*/;
 
 const leafCount = 14000 // per tree
@@ -207,6 +210,13 @@ function formatNumber (value) {
 }
 
 const formatReflexicons = (count) => `${count.toLocaleString('en')} reflexicon${count > 1 ? 's' : ''}`
+
+// The same, but also tells how many of them have fillers
+function describeReflexicons ({ sols, pure }) {
+    if (pure === 0) { return `${formatReflexicons(sols)} with fillers` }
+    if (pure === sols) { return `${formatReflexicons(sols)} without fillers` }
+    return `${formatReflexicons(sols)}, ${pure.toLocaleString('en')} without fillers`
+}
 
 // Always gives the same sequence of numbers, so a tree looks the same every time (this is known as mulberry32)
 function makeRandom (seed) {
@@ -241,14 +251,14 @@ const trunkLength = 1.25
 const leaning = .75 // 0: branches are spread evenly, 1: the angle only depends on the count
 
 function parseNodes (lang) {
-    const root = { depth: 0, kids: [], sols: lang.sols, x: 0, y: 0, x0: 0, y0: trunkLength, angle: 0 }
+    const root = { depth: 0, kids: [], sols: lang.sols, pure: lang.pure, x: 0, y: 0, x0: 0, y0: trunkLength, angle: 0 }
     const list = [root]
     const path = [root]
 
     for (const row of lang.nodes.split(';')) {
-        const [depth, count, size, sols] = row.split(',').map((part) => part ? parseInt(part, 36) : 0)
+        const [depth, count, size, sols = 0, pure = 0] = row.split(',').map((part) => parseInt(part, 36))
         const parent = path[depth - 1]
-        const node = { depth, count, size, sols, parent, kids: [] }
+        const node = { depth, count, size, sols, pure, parent, kids: [] }
 
         parent.kids.push(node)
         path[depth] = node
@@ -416,20 +426,25 @@ function drawTree (canvas, lang, picked) {
     lang.leaves.forEach(drawLeaf)
     context.globalAlpha = 1
 
-    // the reflexicons and the way to them
-    const fruit = getColour('--fruit')
+    // some of the reflexicons and the way to them
     const surface = getColour('--surface')
-    const winners = lang.list.filter((node) => node.sols > 0 && node.depth > 0)
-    const ends = winners.filter((node) => !node.kids.some((kid) => kid.sols > 0))
-    const radius = (isLarge ? 5.5 : 2.4) * (ends.length > 60 ? .5 : 1)
+    const drawWinners = (winners, colour) => {
+        const ends = winners.filter((node) => !node.kids.some((kid) => kid.sols > 0))
+        const radius = (isLarge ? 5.5 : 2.4) * (ends.length > 60 ? .5 : 1)
 
-    winners.forEach((node) => {
-        drawBranch(node, fruit, Math.max(isLarge ? 1.1 : .6, Math.min(getThickness(node) * .35, 4)))
-    })
-    ends.forEach((node) => {
-        drawDot(node, surface, radius + (isLarge ? 1.4 : .6))
-        drawDot(node, fruit, radius)
-    })
+        winners.forEach((node) => {
+            drawBranch(node, colour, Math.max(isLarge ? 1.1 : .6, Math.min(getThickness(node) * .35, 4)))
+        })
+        ends.forEach((node) => {
+            drawDot(node, surface, radius + (isLarge ? 1.4 : .6))
+            drawDot(node, colour, radius)
+        })
+    }
+
+    // the ones without fillers come last, so that they are never hidden behind the others
+    const winners = lang.list.filter((node) => node.sols > 0 && node.depth > 0)
+    drawWinners(winners.filter((node) => node.pure === 0), getColour('--fruit'))
+    drawWinners(winners.filter((node) => node.pure > 0), getColour('--pure'))
 
     for (let node = picked; node; node = node.parent) {
         drawBranch(node, getColour('--ink'), clamp(getThickness(node) * .4, 2.2, 5))
@@ -480,7 +495,7 @@ function describe (node) {
 
     const share = node.size / current.root.size * 100
     const lines = [`${share < .01 ? 'less than 0.01' : share.toPrecision(2)}% of the tree`, choices.join(', ')]
-    if (node.sols > 0) { lines.push(`Leads to ${formatReflexicons(node.sols)}`) }
+    if (node.sols > 0) { lines.push(`Leads to ${describeReflexicons(node)}`) }
 
     return [title, ...lines]
 }
@@ -555,9 +570,11 @@ function showLanguage (lang) {
     })
     big.setAttribute(
         'aria-label',
-        `Search tree for ${lang.name}: ${formatNumber(lang.total)} nodes, ${lang.sols} reflexicons`,
+        `Search tree for ${lang.name}: ${formatNumber(lang.total)} nodes, ${describeReflexicons(lang)}`,
     )
     byId('leafkey').textContent = `Leaf: about ${formatNumber(lang.nodesPerLeaf)} nodes on branches too small to draw`
+    byId('purekey').textContent = lang.pure.toLocaleString('en')
+    byId('fruitkey').textContent = (lang.sols - lang.pure).toLocaleString('en')
 
     drawTree(big, lang)
 }
@@ -585,6 +602,16 @@ function addButton (lang) {
         makeElement('span', formatReflexicons(lang.sols)),
     )
     byId('pick').append(button)
+}
+
+const buttonWidthMin = 125
+const buttonGap = 10 // same as in the style above
+
+// As many rows as needed, with about the same number of trees in each
+function arrangeButtons () {
+    const fitting = Math.max(1, Math.floor((byId('pick').clientWidth + buttonGap) / (buttonWidthMin + buttonGap)))
+    const rows = Math.ceil(DATA.length / fitting)
+    byId('pick').style.gridTemplateColumns = `repeat(${Math.ceil(DATA.length / rows)}, minmax(0, 1fr))`
 }
 
 // ---------------------------------------------------------------- how wide the trees are on every level
@@ -693,6 +720,7 @@ function addTable () {
 // ---------------------------------------------------------------- put it all together
 
 function drawAll () {
+    arrangeButtons()
     byId('sil').replaceChildren()
     DATA.forEach(drawSilhouette)
     document.querySelectorAll('.pick canvas').forEach((canvas, index) => { drawTree(canvas, DATA[index]) })
