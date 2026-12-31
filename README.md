@@ -1,4 +1,4 @@
-Find autograms and reflexicons in Danish, English, Esperanto, French, German, Italian, Latin, Romanian, Russian, Spanish and Turkish, and reflexicons in Dutch, Finnish and Swedish.
+Find autograms and reflexicons in Danish, Dutch, English, Esperanto, Finnish, French, German, Italian, Latin, Romanian, Russian, Spanish, Swedish and Turkish, or for any other list of numerals.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -9,17 +9,32 @@ on a mobile-grade CPU from 2021 (AMD 5800H). The multi-threaded version finds th
 
 ### Web version
 
-The web version runs just fine in Chrome and Firefox. It spawns a pool of webworkers and dispatches
-searches starting with carefully chosen prefixes. The pool size is configurable at runtime - the user can
-allocate more or less depending on other tasks the computer might be engaged with.
+The web version finds every autogram or reflexicon there is for the numerals and the text that you choose. It runs in
+any current browser, without anything to install.
 
-https://adrianton3.github.io/autograms
++ pick one of the languages from above, change its numerals or write your own list, as described
+[below](#other-numerals)
+
++ pick one of the suggested texts for the start, before the last letter and the end of the sentence, or write your own
+
++ letters that appear nowhere else can be added as "one x", to find pangrams. If there are several ways to choose them then
+only the first one is shown, together with the number of ways
+
+It is the same search as in the [complete search](#complete-search) below, in JavaScript. The search is split into a few
+thousand parts that are handed out to a pool of webworkers. The size of the pool can be changed, depending on what else the
+computer is busy with.
+
+To try it locally, serve this folder with any web server, for example:
+
+```
+python3 -m http.server
+```
 
 ### Native version
 
 The binary version was written mainly to see how fast it can be compared to the web one.
 Numeral signatures, search spans and other data used to direct the search is computed using the same logic
-as in the web version (this time using node) and from this a cpp file is generated which is then fed to a c++ compiler. The same data could be obtained entirely at compile-time in c++ with `constexpr` and friends but the
+as in the web benchmark (this time using node) and from this a cpp file is generated which is then fed to a c++ compiler. The same data could be obtained entirely at compile-time in c++ with `constexpr` and friends but the
 JavaScript logic was already tried and tested and works just fine.
 
 ### Complete search
@@ -54,7 +69,7 @@ It only has to be compiled once and it needs a CPU with AVX2 instructions.
 A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
 the same CPU as above and with 16 threads.
 
-The web version and the first native version take a long time to get to a Spanish solution, so use this one for it.
+The first native version takes a long time to get to a Spanish solution, so use this one for it.
 
 #### How it works
 
@@ -125,7 +140,7 @@ English and Italian stop a bit too early to be sure, but searching with longer l
 ### Letter by letter
 
 There are more complete searches. They are slower, but they work in a different way and find the same solutions, which
-makes them a good check for the one above. They pick the count of one letter at a time, like the web version.
+makes them a good check for the one above. They pick the count of one letter at a time, like the first native version.
 
 | language  | bounds | tables | by numeral, see above |
 |-----------|-------:|-------:|----------------------:|

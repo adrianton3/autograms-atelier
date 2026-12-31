@@ -5,9 +5,13 @@
 		alphabet: 'aäbcdefghijklmnoöpqrsßtuüvwxyz',
 		intros: [
 			'Dieser Satz enthält',
+			'Dieses Pangramm enthält',
 		],
 		lastSeparators: [
 			'und',
+		],
+		outros: [
+			', und sonst nichts',
 		],
 		numerals: [
 			'',

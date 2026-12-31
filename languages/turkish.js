@@ -5,11 +5,17 @@
 	const turkish = {
 		alphabet: 'abcçdefgğhıijklmnoöprsştuüvyz',
 		intros: [
-			// 'the letters in this sentence:'; a verb would have to come after the last letter
+			// 'the letters in this sentence:'
 			'Bu cümledeki harfler:',
+			// 'in this sentence there are …'
+			'Bu cümlede … var',
 		],
 		lastSeparators: [
 			've',
+		],
+		outros: [
+			// 'there are'; only goes with 'Bu cümlede'
+			'var',
 		],
 		numerals: [
 			'',

@@ -12,6 +12,9 @@
 		lastSeparators: [
 			'и',
 		],
+		outros: [
+			', и больше ничего',
+		],
 		numerals: [
 			'',
 			'одно @',

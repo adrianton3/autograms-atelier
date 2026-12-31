@@ -9,6 +9,9 @@
 		lastSeparators: [
 			'et',
 		],
+		outros: [
+			', et nihil aliud',
+		],
 		numerals: [
 			'',
 			'una @',

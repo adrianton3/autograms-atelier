@@ -10,9 +10,16 @@
 		alphabet: 'abcdefghijklmnñopqrstuvwxyz',
 		intros: [
 			'Esta frase contiene',
+			'Esta oracio\u0301n contiene',
+			'Este pangrama contiene',
+			'En esta frase hay',
 		],
 		lastSeparators: [
 			'y',
+		],
+		outros: [
+			', y nada ma\u0301s',
+			'en total',
 		],
 		numerals: [
 			'',

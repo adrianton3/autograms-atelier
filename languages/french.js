@@ -5,9 +5,15 @@
 		alphabet: 'abcdefghijklmnopqrstuvwxyz',
 		intros: [
 			'Cette phrase contient',
+			'Ce pangramme contient',
+			'Dans cette phrase il y a',
 		],
 		lastSeparators: [
 			'et',
+		],
+		outros: [
+			', et rien d\'autre',
+			'au total',
 		],
 		numerals: [
 			'',

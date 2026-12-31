@@ -5,9 +5,13 @@
 		alphabet: 'abcdefghijklmnopqrstuvwxyzæøå',
 		intros: [
 			'Denne sætning indeholder',
+			'Dette pangram indeholder',
 		],
 		lastSeparators: [
 			'og',
+		],
+		outros: [
+			', og ikke andet',
 		],
 		numerals: [
 			'',

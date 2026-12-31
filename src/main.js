@@ -1,197 +1,109 @@
 (() => {
 	'use strict'
 
+	const updateInterval = 200 // ms
+
 	const ui = new auto.Ui({
 		languages: auto.languages,
 		threadCountMax: navigator.hardwareConcurrency,
-		handleFudgeTimeChange,
-		handleThreadCountChange,
 		handleRun,
-		handleInfo,
+		handleStop,
+		handleChange,
 	})
 
+	let current = null // the search that is running
+
+	ui.setLanguage('english')
 	{
 		const savedState = auto.persist.load()
-		if (savedState != null) {
-			ui.setState(savedState)
-		}
+		if (savedState != null) { ui.setState(savedState) }
 	}
+	ui.setRunning(false)
+	handleChange()
 
-	const pool = auto.makePool(navigator.hardwareConcurrency, handleMessage)
+	function getKind ({ intro, lastSeparator, outro }) { return intro || lastSeparator || outro ? 'autogram' : 'reflexicon' }
 
-	let parameters = {}
+	function stringifyCount (count, kind) { return `${count.toLocaleString('en')} ${kind}${count === 1 ? '' : 's'}` }
 
-	let fudgeTimeMin = 1
+	// Tells right away if something is wrong with the numerals, and shows where the texts go
+	function handleChange () {
+		if (current != null) { return }
 
-	let partials = []
-	let partialsIndex = 0
-
-	let timeSum = 0
-	let timeCount = 0
-
-	let startTime = 0
-
-	const solutions = new Set
-
-	function output (type, data) {
-		if (type === 'log') {
-			ui.postLog(data)
-		} else if (type === 'solution') {
-			if (!solutions.has(data.count)) {
-				solutions.add(data.count)
-
-				console.log(data.count)
-				ui.postSolution(data.count, data.inflated, performance.now() - startTime)
-			}
-		} else if (type === 'status') {
-			ui.postThreads(data)
-		}
-	}
-
-	function postPartial () {
-		if (partialsIndex >= partials.length) {
-			return
-		}
-
-		pool.post({
-			type: 'solve',
-			parameters: {
-				...parameters,
-				prefix: partials[partialsIndex],
-			},
-		})
-
-		partialsIndex++
-
-		ui.setPartialsIndex(partialsIndex)
-
-		const timeAverage = timeSum / timeCount
-		const estimatedTime = (partials.length - partialsIndex) * (timeAverage + 500) / ui.getRuntimeParameters().threadCountMax
-		ui.setEstimatedTime(estimatedTime)
-	}
-
-	function handleMessage (message) {
-		if (message.type === 'end') {
-			timeCount++
-			timeSum += message.time
-
-			if (
-				message.fudge < parameters.fudge + 10 &&
-				message.time < fudgeTimeMin
-			) {
-				const fudgeIncrement = message.time < (fudgeTimeMin * .01) ? 3
-					: message.time < (fudgeTimeMin * .1) ? 2
-					: 1
-
-                const fudgeNext = Math.min(parameters.fudge + 10, message.fudge + fudgeIncrement)
-
-				pool.post({
-					type: 'solve',
-					parameters: {
-						...parameters,
-						fudge: fudgeNext,
-						prefix: message.prefix,
-					},
-				})
-			} else {
-				output('log', `${message.prefix.join(' ')}:    max fudge ${message.fudge}    max time ${auto.stringifyTime(message.time)}`)
-				postPartial()
-			}
-		} else {
-			output(message.type, message.data)
-		}
-	}
-
-	function handleFudgeTimeChange (fudgeTimeMinNew) {
-		fudgeTimeMin = fudgeTimeMinNew
-	}
-
-	function handleThreadCountChange (poolSizeNew) {
-		const poolSizeOld = pool.getSize()
-
-		pool.setSize(poolSizeNew)
-
-		for (let i = poolSizeOld; i < poolSizeNew; i++) {
-			postPartial()
+		try {
+			ui.setPreview(auto.runner.byNumeral.makeSearch(ui.getParameters()).getExample())
+			ui.clearError()
+		} catch (error) {
+			ui.setPreview('')
+			ui.setStatus(error.message, true)
 		}
 	}
 
 	function handleRun () {
-		startTime = performance.now()
+		if (current != null) { return }
 
-		ui.clear()
-		ui.lock()
-		auto.persist.save(ui.getState())
+		const parameters = ui.getParameters()
+		const kind = getKind(parameters)
 
-		parameters = ui.getParameters()
-		fudgeTimeMin = ui.getRuntimeParameters().fudgeTimeMin
-
-		partials = []
-		partialsIndex = 0
-
-		auto.runner.getInfo(
-			auto.languages[parameters.language].alphabet,
-			auto.languages[parameters.language].numerals,
-			parameters.startStrings,
-			parameters.fudge,
-			output,
-		)
-
-		auto.runner.runPartial(
-			auto.languages[parameters.language].alphabet,
-			auto.languages[parameters.language].numerals,
-			parameters.startStrings,
-			parameters.fudge,
-			parameters.prefixLength,
-			(prefix) => { partials.push(prefix) }
-		)
-
-		partials.sort((a, b) => {
-			const deltaMax = Math.max(...a) - Math.max(...b)
-
-			if (deltaMax !== 0) {
-				return deltaMax
-			}
-
-			for (let i = 0; i < a.length; i++) {
-				if (a[i] > b[i]) {
-					return 1
-				} else if (a[i] < b[i]) {
-					return -1
-				}
-			}
-
-			return 0
-		})
-
-		ui.setPartialsCount(partials.length)
-
-		output('log', '\n=== partials')
-		output('log', `count ${partials.length}`)
-		output('log', `estimated min time ${auto.stringifyTime(partials.length * (fudgeTimeMin + 500))}`)
-
-		output('log', '\n=== searching')
-
-		const poolSize = ui.getRuntimeParameters().threadCountMax
-
-		pool.setSize(poolSize)
-
-		for (let i = 0; i < poolSize; i++) {
-			postPartial()
+		let search
+		try {
+			search = auto.runner.byNumeral.makeSearch(parameters)
+		} catch (error) {
+			ui.setStatus(error.message, true)
+			return
 		}
+
+		auto.persist.save(ui.getState())
+		ui.clear()
+		ui.setRunning(true)
+
+		const startTime = performance.now()
+		let progress = 0
+		let foundCount = 0
+		let waiting = [] // solutions that aren't shown yet
+
+		function update () {
+			if (waiting.length > 0) {
+				ui.addSolutions(waiting.map(search.describe), parameters.isWholeAlphabet)
+				waiting = []
+			}
+			ui.setProgress(progress)
+			ui.setStatus(`Searching, ${stringifyCount(foundCount, kind)} so far, ${auto.stringifyTime(performance.now() - startTime)}`)
+		}
+
+		function finish (getText, isError) {
+			clearInterval(current.timer)
+			current.search.stop()
+			update()
+			current = null
+			ui.setRunning(false)
+			ui.setStatus(getText(stringifyCount(foundCount, kind), auto.stringifyTime(performance.now() - startTime)), isError)
+		}
+
+		current = {
+			search: auto.startSearch(parameters, ui.getThreadCount(), {
+				onSolution (solution) {
+					foundCount++
+					waiting.push(solution)
+				},
+				onProgress (value) { progress = value },
+				onEnd () {
+					finish((found, time) => {
+						const all = foundCount === 0 ? `There is no ${kind}`
+							: foundCount === 1 ? `Found the only ${kind}`
+							: `Found all ${found}`
+						return `${all} with counts up to ${search.numeralMax}, searched everything in ${time}`
+					})
+				},
+				onError (message) { finish(() => message, true) },
+			}),
+			timer: setInterval(update, updateInterval),
+			stop () { finish((found, time) => `Stopped after ${time}, ${found} found`) },
+		}
+
+		update()
 	}
 
-	function handleInfo () {
-		ui.clear()
-
-		parameters = ui.getParameters()
-
-		auto.runner.getInfo(
-			auto.languages[parameters.language].alphabet,
-			auto.languages[parameters.language].numerals,
-			parameters.startStrings,
-			parameters.fudge,
-			output,
-		)
+	function handleStop () {
+		if (current != null) { current.stop() }
 	}
 })()

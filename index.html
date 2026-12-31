@@ -1,115 +1,217 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Autograms</title>
-    <style>
-        body {
-            font-family: sans-serif;
-        }
-
-        div {
-            padding: 2px;
-        }
-
-		.section-header {
-			padding-top: 24px;
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Autograms</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--soft: color-mix(in srgb, currentColor 65%, transparent);
+			--line: color-mix(in srgb, currentColor 20%, transparent);
+			--error: light-dark(#b3261e, #ff8a80);
 		}
 
-        textarea {
-            width: 600px;
-        }
+		body {
+			font-family: sans-serif;
+			line-height: 1.5;
+			max-width: 760px;
+			margin: 0 auto;
+			padding: 16px;
+		}
 
-        #out-log {
-            height: 150px;
-        }
+		fieldset {
+			border: 0;
+			margin: 0;
+			padding: 0;
+			min-width: 0;
+		}
 
-        #out-solutions,#out-status {
-            height: 50px;
-        }
+		input, select, textarea, button {
+			box-sizing: border-box;
+			font: inherit;
+			max-width: 100%;
+		}
 
-        input[type="number"] {
-            width: 40px;
-        }
+		button {
+			padding: 4px 20px;
+		}
 
-        button {
-            width: 64px;
-        }
+		textarea {
+			display: block;
+			height: 240px;
+			resize: vertical;
+			width: 100%;
+		}
 
-        #partials-count,#partials-index,#estimated-time {
-            background-color: hsl(0, 0%, 95%);
-            font-family: monospace;
-            margin-left: 3px;
-            margin-right: 3px;
-            padding: 0px 4px;
-            border: 1px solid hsl(0, 0%, 80%);
-        }
-    </style>
+		details {
+			border: 1px solid var(--line);
+			margin: 12px 0;
+			padding: 8px 12px;
+		}
+
+		summary {
+			cursor: pointer;
+		}
+
+		code {
+			white-space: nowrap;
+		}
+
+		small, .hint {
+			color: var(--soft);
+			font-size: 14px;
+		}
+
+		.row {
+			margin: 12px 0;
+		}
+
+		.field {
+			align-items: center;
+			display: grid;
+			gap: 4px 8px;
+			grid-template-columns: 150px 1fr 1fr;
+			margin: 8px 0;
+		}
+
+		#preview {
+			border-left: 3px solid var(--line);
+			margin: 12px 0;
+			min-height: 1.5em;
+			overflow-wrap: anywhere;
+			padding-left: 12px;
+		}
+
+		#progress {
+			display: block;
+			width: 100%;
+		}
+
+		#progress[hidden] {
+			display: none;
+		}
+
+		#status.error {
+			color: var(--error);
+		}
+
+		#thread-count {
+			width: 64px;
+		}
+
+		#solutions li {
+			margin: 12px 0;
+			overflow-wrap: anywhere;
+		}
+
+		#solutions small {
+			display: block;
+		}
+
+		@media (max-width: 560px) {
+			.field {
+				grid-template-columns: 1fr;
+			}
+		}
+	</style>
 </head>
 <body>
-    <div>
-        <label for="language">Language</label> <select id="language"></select>
-    </div>
+	<h1>Autograms</h1>
+	<p>An autogram is a sentence that counts its own letters, and gets it right. A reflexicon is only the list, without any
+	other text. This page finds all of them for the numerals and the text that you choose.</p>
 
-    <div>
-        <input type="radio" id="option-autogram" name="option" checked><label for="option-autogram">Autogram</label>
-        <br>
-        <input type="radio" id="option-reflexicon" name="option"><label for="option-reflexicon">Reflexicon</label>
-    </div>
+	<form id="form">
+		<fieldset id="settings">
+			<div class="row">
+				<label for="language">Language</label>
+				<select id="language" autocomplete="off"></select>
+			</div>
 
-    <div hidden>
-        <label for="prefix-length">Prefix length</label> <input id="prefix-length" type="number" value="4" min="1" max="4">
-    </div>
+			<details id="numerals-details">
+				<summary>Numerals, change them or write your own</summary>
+				<p class="hint"><label for="numerals">One per line, starting with 1, with @ where the letter goes. Only counts that are in
+				the list can be found.</label></p>
+				<textarea id="numerals" spellcheck="false" autocomplete="off"></textarea>
+				<p class="hint">If the ending depends on the letter then list the letters for each ending in a line below the numerals,
+				like this: <code>@:n = abcde</code>. It is added to the letter from 2 on.</p>
+				<div class="row">
+					<label for="alphabet">Alphabet</label>
+					<input id="alphabet" size="40" spellcheck="false" autocomplete="off">
+				</div>
+			</details>
 
-    <div>
-        <label for="fudge-start" title="Higher values take more time; reflexicons can be found with a branching factor of 6 to 10 depending on language">Branching factor</label> <input id="fudge-start" type="number" value="8" min="2" max="30">
-    </div>
+			<div class="row">
+				<input type="radio" id="is-autogram" name="kind" autocomplete="off" checked> <label for="is-autogram">Autogram</label>
+				<input type="radio" id="is-reflexicon" name="kind" autocomplete="off"> <label for="is-reflexicon">Reflexicon</label>
+			</div>
 
-    <div>
-        <label for="thread-count-max" title="Number of active threads in the thread pool">Thread count max</label> <input id="thread-count-max" type="number" value="8" min="1" max="32">
-        <label for="fudge-time-min" title="Increase branching factor until iteration exceeds this amount of time">Min time (s)</label> <input id="fudge-time-min" type="number" value="0" min="0" max="3600">
-    </div>
+			<div id="sentence">
+				<div class="field">
+					<label for="intro">Start</label>
+					<select id="intro-suggestions" aria-label="Suggestions for the start" autocomplete="off"></select>
+					<input id="intro" autocomplete="off">
+				</div>
+				<div class="field">
+					<label for="separator">Before the last letter</label>
+					<select id="separator-suggestions" aria-label="Suggestions for before the last letter" autocomplete="off"></select>
+					<input id="separator" autocomplete="off">
+				</div>
+				<div class="field">
+					<label for="outro">End</label>
+					<select id="outro-suggestions" aria-label="Suggestions for the end" autocomplete="off"></select>
+					<input id="outro" autocomplete="off">
+				</div>
+			</div>
 
-    <div>
-        <button id="run">Run</button>
-        <button id="info">Info</button>
-        Partial <span id="partials-index">-</span>/<span id="partials-count">-</span> Estimated time<span id="estimated-time">-</span>
-    </div>
+			<div id="preview" aria-label="Example"></div>
 
-    <div class="section-header"><label for="out-log">Output</label></div>
-    <div><textarea id="out-log" readonly></textarea></div>
+			<div class="row">
+				<input type="checkbox" id="is-whole-alphabet" autocomplete="off">
+				<label for="is-whole-alphabet">Also use the rest of the alphabet, each letter once; this finds pangrams but takes longer</label>
+			</div>
 
-    <div class="section-header"><label for="out-solutions">Solutions</label></div>
-    <div><textarea id="out-solutions" readonly></textarea></div>
+			<div class="row">
+				<label for="thread-count">Threads</label>
+				<input id="thread-count" type="number" min="1" autocomplete="off">
+			</div>
+		</fieldset>
 
-    <div class="section-header"><label for="out-status">Status</label></div>
-	<div><textarea id="out-status" readonly></textarea></div>
+		<div class="row">
+			<button id="run">Run</button>
+			<button id="stop" type="button">Stop</button>
+		</div>
+	</form>
 
-	<br>
-	<br>
-	<br>
-	<a href="https://github.com/adrianton3/autograms">Source code and details</a>
+	<progress id="progress" max="1" value="0" aria-label="Progress" hidden></progress>
+	<p id="status" role="status"></p>
 
-    <script>window.auto = {}</script>
+	<ol id="solutions"></ol>
+	<button id="show-all" type="button" hidden></button>
 
-    <script src="languages/italian.js"></script>
-    <script src="languages/romanian.js"></script>
-    <script src="languages/latin.js"></script>
-    <script src="languages/english.js"></script>
-    <script src="languages/french.js"></script>
-    <script src="languages/german.js"></script>
-    <script src="languages/spanish.js"></script>
-    <script src="languages/turkish.js"></script>
-    <script src="languages/esperanto.js"></script>
-    <script src="languages/russian.js"></script>
-    <script src="languages/danish.js"></script>
+	<p><a href="https://github.com/adrianton3/autograms-atelier">Source code and details</a></p>
 
-    <script src="src/worker-pool.js"></script>
-    <script src="src/runner/common.js"></script>
-    <script src="src/runner/brute.js"></script>
+	<script>window.auto = {}</script>
 
-    <script src="src/persist.js"></script>
-    <script src="src/ui.js"></script>
-    <script src="src/main.js"></script>
+	<script src="languages/danish.js"></script>
+	<script src="languages/english.js"></script>
+	<script src="languages/esperanto.js"></script>
+	<script src="languages/french.js"></script>
+	<script src="languages/german.js"></script>
+	<script src="languages/italian.js"></script>
+	<script src="languages/latin.js"></script>
+	<script src="languages/romanian.js"></script>
+	<script src="languages/russian.js"></script>
+	<script src="languages/spanish.js"></script>
+	<script src="languages/turkish.js"></script>
+	<script src="endings/dutch.js"></script>
+	<script src="endings/finnish.js"></script>
+	<script src="endings/swedish.js"></script>
+
+	<script src="src/runner/by-numeral.js"></script>
+	<script src="src/searcher.js"></script>
+	<script src="src/persist.js"></script>
+	<script src="src/ui.js"></script>
+	<script src="src/main.js"></script>
 </body>
 </html>

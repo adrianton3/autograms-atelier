@@ -5,9 +5,19 @@
 		alphabet: 'abcdefghijklmnopqrstuvwxyz',
 		intros: [
 			'This sentence contains',
+			'This sentence lists',
+			'This autogram contains',
+			'This pangram contains',
+			'This pangram lists',
+			'Only the fool would take trouble to verify that his sentence was composed of',
 		],
 		lastSeparators: [
 			'and',
+			'&',
+		],
+		outros: [
+			', and nothing else',
+			'in total',
 		],
 		numerals: [
 			'',

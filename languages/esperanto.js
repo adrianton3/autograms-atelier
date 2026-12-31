@@ -10,6 +10,9 @@
 		lastSeparators: [
 			'kaj',
 		],
+		outros: [
+			', kaj nenio alia',
+		],
 		numerals: [
 			'',
 			'unu @',
