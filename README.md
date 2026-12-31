@@ -51,6 +51,16 @@ already promised, or would supply too many of them
 A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
 the same CPU as above and with 16 threads.
 
+If the numerals of a language don't go high enough then reflexicons with larger counts could be missed. This tells
+whether that can happen, and up to where to add more:
+
+```
+node tools/numerals.js
+```
+
+English, Italian and Latin stop a bit too early to be sure, but searching with longer lists didn't turn up any more
+reflexicons.
+
 How long it takes depends a lot on which letters go first. The tuner looks for good orders by changing them bit by bit
 and estimating how large the search would get:
 
