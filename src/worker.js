@@ -14,6 +14,7 @@
         'french',
         'german',
         'spanish',
+        'turkish',
 	].forEach((language) => {
 		importScripts(`../languages/${language}.js`)
 	})

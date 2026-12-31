@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, French, German, Italian, Latin, Romanian and Spanish, and reflexicons in Finnish and Swedish.
+Find autograms and reflexicons in English, French, German, Italian, Latin, Romanian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -53,6 +53,7 @@ already promised, or would supply too many of them
 | Latin    |           3 |               3 |     3.5 |
 | Romanian |           1 |               1 |     0.5 |
 | Spanish  |           6 |               1 |     0.9 |
+| Turkish  |        1852 |              10 |     4.2 |
 
 A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
 the same CPU as above and with 16 threads.
@@ -96,6 +97,7 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 | Latin    |             3.5 |         2.5 |
 | Romanian |             0.5 |         0.2 |
 | Spanish  |             0.9 |         1.9 |
+| Turkish  |             4.2 |         1.3 |
 
 These are seconds, on the same CPU and including the time it takes to make the tables. Making them
 takes 1.1 seconds for Spanish, longer than its whole complete search. German is missing because it has too many letters
@@ -217,6 +219,12 @@ https://adrianton3.github.io/autograms/bench.html
 #### Swedish reflexicon
 
 > Tre a:n, åtta e:n, fem f, två i:n, fyra m, tio n, tre o:n, fem r, två s, tretton t:n, fem v:n, två x, två y:n, sex å:n
+
+#### Turkish reflexicons
+
+> Üç ç, üç ü
+
+> Altı a, iki d, altı ı, dokuz i, altı k, altı l, iki o, altı t, iki u, iki z
 
 ### Future plans and endeavors
 
