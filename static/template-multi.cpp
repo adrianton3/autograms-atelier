@@ -53,6 +53,8 @@ std::mutex pickMutex;
 
 void pick () {
     while (true) {
+        size_t index;
+
         {
             std::scoped_lock lock { pickMutex };
 
@@ -60,12 +62,11 @@ void pick () {
                 return;
             }
 
+            index = partialIndex;
             partialIndex++;
         }
 
-        if (partialIndex < partials.size()) {
-            runBrute(partials[partialIndex - 1].prefix);
-        }
+        runBrute(partials[index].prefix);
     }
 }
 
