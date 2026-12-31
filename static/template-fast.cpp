@@ -33,8 +33,11 @@
 //   outputIndex[letter], signatures[numeral][letter], starts[start][letter]
 
 constexpr int searched = letterCount - lookedUp;
-constexpr int splitDepth = std::min(4, searched - 1); // prefixes of this length are handed out to threads
 constexpr int lanes = 32;
+
+// Prefixes of this length are handed out to threads. Only one thread makes them, so with longer ones a small search
+// spends a good part of its time on that.
+constexpr int splitDepth = std::min(3, searched - 1);
 
 static_assert(splitDepth >= 1 && searched <= 16 && letterCount < lanes - 1);
 

@@ -46,7 +46,7 @@ already promised, or would supply too many of them
 
 | language  | reflexicons | without fillers | seconds |
 |-----------|------------:|----------------:|--------:|
-| Danish    |         912 |               3 |    0.06 |
+| Danish    |         912 |               3 |    0.04 |
 | English   |          14 |               3 |     0.1 |
 | Esperanto |           1 |               1 |    0.03 |
 | French    |        3802 |               4 |     0.8 |
@@ -94,7 +94,7 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 
 | language  | complete search | with tables |
 |-----------|----------------:|------------:|
-| Danish    |            0.06 |         1.2 |
+| Danish    |            0.04 |         1.2 |
 | English   |             0.1 |        0.05 |
 | Esperanto |            0.03 |        0.04 |
 | French    |             0.8 |         0.3 |
