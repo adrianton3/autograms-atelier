@@ -24,14 +24,130 @@ JavaScript logic was already tried and tested and works just fine.
 
 ### Complete search
 
-There is also a second native version that goes through the whole search space, so it finds every reflexicon
-that can be written with the numerals of a language:
+There is another native version that goes through the whole search space, so it finds every reflexicon that can be
+written with the numerals of a language, for most languages in less than a tenth of a second:
+
+```
+g++ by-numeral/search.cpp -o by-numeral/search.out -std=c++23 -O3 -march=native -pthread
+./by-numeral/search.out <(node by-numeral/list.js romanian)
+```
+
+It only has to be compiled once and it needs a CPU with AVX2 instructions.
+
+| language  | reflexicons | without fillers | seconds |
+|-----------|------------:|----------------:|--------:|
+| Danish    |         912 |               3 |    0.01 |
+| Dutch     |           8 |               3 |    0.01 |
+| English   |          14 |               3 |   0.007 |
+| Esperanto |           1 |               1 |   0.003 |
+| Finnish   |           2 |               1 |       8 |
+| French    |        3802 |               4 |    0.03 |
+| German    |        4242 |               1 |    0.06 |
+| Italian   |           3 |               3 |   0.002 |
+| Latin     |           3 |               3 |    0.03 |
+| Romanian  |           1 |               1 |    0.04 |
+| Russian   |          15 |               5 |    0.03 |
+| Spanish   |           6 |               1 |     0.3 |
+| Swedish   |          73 |               1 |    0.01 |
+| Turkish   |        1852 |              10 |    0.03 |
+
+A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
+the same CPU as above and with 16 threads.
+
+The web version and the first native version take a long time to get to a Spanish solution, so use this one for it.
+
+#### How it works
+
+Instead of choosing a count for one letter after another, it chooses how many entries there are, how many of them are like
+"one x", and then the numerals of the others. Which letter gets which numeral follows from that: once all numerals are
+chosen the letters in them can be counted, and the counts have to be exactly the chosen numerals.
+
+It works a bit like solving a sudoku. Sorted from the highest to the lowest, every numeral has a place, and for every place
+there is a lowest and a highest numeral that it can still have. Those tell how often each letter can appear, and that
+tells again which numerals are possible. Only when nothing follows from that anymore it has to try something: all numerals
+for one place, preferably one with few of them left.
+
+#### Whole sentences
+
+`|` is where the list of letters goes:
+
+```
+node by-numeral/list.js english > numerals.txt
+./by-numeral/search.out numerals.txt "This sentence contains|and"
+./by-numeral/search.out numerals.txt "This pangram contains|&" abcdefghijklmnopqrstuvwxyz
+```
+
+The second one also uses letters that are neither in the numerals nor in the rest of the sentence, for entries like
+"one b". It doesn't matter which of them are used, so there is only one sentence for every number of them.
+
+| sentence, with the whole alphabet | seconds |
+|-----------------------------------|--------:|
+| Danish: Denne sætning indeholder  |    0.05 |
+| English: This pangram contains    |     0.1 |
+| French: Cette phrase contient     |     0.1 |
+| Italian: Questa frase contiene    |    0.02 |
+| Romanian: Fraza aceasta include   |     1.1 |
+
+#### Other numerals
+
+It doesn't need any preparation for a language, so it can search any list of numerals. They go in a text file with one
+numeral per line, starting with 1, and `@` where the letter goes:
+
+```
+one @
+two @'s
+three @'s
+```
+
+In some languages the ending depends on the letter that is counted, like "två i:n" but "två f" in Swedish. Then the
+endings go in the file as well, with the letters that have them:
+
+```
+ett @
+två @
+tre @
+@:n = abcdeghijkopqtuvwyzåäö
+```
+
+As soon as it is chosen how many letters of each ending are used, all the endings together are known, so for the rest of
+the search they are the same as the text around the list.
+
+It can only find counts that are in the list. If the numerals don't go high enough then reflexicons with larger counts
+could be missed. For the languages where all letters have the same ending this tells whether that can happen, and up to
+where to add more:
+
+```
+node tools/numerals.js
+```
+
+English and Italian stop a bit too early to be sure, but searching with longer lists didn't turn up any more reflexicons.
+
+### Letter by letter
+
+There are more complete searches. They are slower, but they work in a different way and find the same solutions, which
+makes them a good check for the one above. They pick the count of one letter at a time, like the web version.
+
+| language  | bounds | tables | by numeral, see above |
+|-----------|-------:|-------:|----------------------:|
+| Danish    |   0.04 |    1.2 |                  0.01 |
+| English   |    0.1 |   0.05 |                 0.007 |
+| Esperanto |   0.03 |   0.04 |                 0.003 |
+| French    |    0.8 |    0.3 |                  0.03 |
+| German    |     11 |        |                  0.06 |
+| Italian   |   0.02 |   0.02 |                 0.002 |
+| Latin     |    3.5 |    2.5 |                  0.03 |
+| Romanian  |    0.5 |    0.2 |                  0.04 |
+| Russian   |     16 |     24 |                  0.03 |
+| Spanish   |    0.9 |    1.9 |                   0.3 |
+| Turkish   |    4.2 |    1.3 |                  0.03 |
+
+These are seconds, on the same CPU and including the time it takes to make the tables.
+
+#### With bounds
 
 ```
 node node-fast.js romanian && ./fast.out
 ```
-
-It still picks the count of one letter at a time, but
 
 + a branch is dropped as soon as the numerals that are still to be chosen can't supply the letters that were
 already promised, or would supply too many of them
@@ -42,36 +158,7 @@ already promised, or would supply too many of them
 
 + the last few letters are not searched, they are looked up in a table
 
-+ all letters are processed at once using AVX2 instructions, so it needs a CPU that has them
-
-| language  | reflexicons | without fillers | seconds |
-|-----------|------------:|----------------:|--------:|
-| Danish    |         912 |               3 |    0.04 |
-| English   |          14 |               3 |     0.1 |
-| Esperanto |           1 |               1 |    0.03 |
-| French    |        3802 |               4 |     0.8 |
-| German    |        4242 |               1 |      11 |
-| Italian   |           3 |               3 |    0.02 |
-| Latin     |           3 |               3 |     3.5 |
-| Romanian  |           1 |               1 |     0.5 |
-| Russian   |          15 |               5 |      16 |
-| Spanish   |           6 |               1 |     0.9 |
-| Turkish   |        1852 |              10 |     4.2 |
-
-A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
-the same CPU as above and with 16 threads.
-
-The web version and the first native version take a long time to get to a Spanish solution, so use one of the complete
-searches for it.
-
-If the numerals of a language don't go high enough then reflexicons with larger counts could be missed. This tells
-whether that can happen, and up to where to add more:
-
-```
-node tools/numerals.js
-```
-
-English and Italian stop a bit too early to be sure, but searching with longer lists didn't turn up any more reflexicons.
++ all letters are processed at once using AVX2 instructions
 
 How long it takes depends a lot on which letters go first. The tuner looks for good orders by changing them bit by bit
 and estimating how large the search would get:
@@ -80,9 +167,7 @@ and estimating how large the search would get:
 node tools/tune.js romanian
 ```
 
-### Complete search with tables
-
-This one also finds everything, and for about half of the languages it is faster:
+#### With tables
 
 ```
 node node-tables.js romanian && ./tables.out
@@ -92,24 +177,10 @@ After choosing the counts of a few letters it is known how many of each of those
 have to supply. All combinations that they are able to supply are listed in advance, in a table for every step of the
 search, so recognizing a dead end takes a single lookup. The Sega Genesis version below works in a similar way.
 
-| language  | complete search | with tables |
-|-----------|----------------:|------------:|
-| Danish    |            0.04 |         1.2 |
-| English   |             0.1 |        0.05 |
-| Esperanto |            0.03 |        0.04 |
-| French    |             0.8 |         0.3 |
-| Italian   |            0.02 |        0.02 |
-| Latin     |             3.5 |         2.5 |
-| Romanian  |             0.5 |         0.2 |
-| Russian   |              16 |          24 |
-| Spanish   |             0.9 |         1.9 |
-| Turkish   |             4.2 |         1.3 |
+Making the tables takes 1.1 seconds for Spanish, longer than its whole search with bounds. German is missing: with the
+letter orders tried so far its tables would take many GB of memory.
 
-These are seconds, on the same CPU and including the time it takes to make the tables. Making them
-takes 1.1 seconds for Spanish, longer than its whole complete search. German is missing: with the letter orders tried so far
-its tables would take many GB of memory, so use the complete search from above for it.
-
-It can also look for whole sentences; `|` is where the list of letters goes:
+It can also look for whole sentences:
 
 ```
 node node-tables.js romanian "Fraza aceasta include|și" && ./tables.out
@@ -124,99 +195,19 @@ one spends 60 seconds looking for a better order for the language that was compi
 ./tables.out tune 60
 ```
 
-### Complete search for any list of numerals
-
-The two searches above need a good letter order, and finding one takes longer than the search itself. This one doesn't
-need any preparation. It is compiled once and reads the numerals from a text file with one numeral per line, starting
-with 1, and `@` where the letter goes:
-
-```
-g++ by-numeral/search.cpp -o by-numeral/search.out -std=c++23 -O3 -march=native -pthread
-./by-numeral/search.out numerals.txt
-```
-
-The languages from above can be searched as well:
-
-```
-./by-numeral/search.out <(node by-numeral/list.js romanian)
-```
-
-Instead of choosing a count for one letter after another, it chooses how many entries there are, how many of them are like
-"one x", and then the numerals of the others. Which letter gets which numeral follows from that: once all numerals are
-chosen the letters in them can be counted, and the counts have to be exactly the chosen numerals.
-
-It works a bit like solving a sudoku. Sorted from the highest to the lowest, every numeral has a place, and for every place
-there is a lowest and a highest numeral that it can still have. Those tell how often each letter can appear, and that
-tells again which numerals are possible. Only when nothing follows from that anymore it has to try something: all numerals
-for one place, preferably one with few of them left.
-
-| language  | best of the two above | by numeral |
-|-----------|----------------------:|-----------:|
-| Danish    |                  0.04 |       0.01 |
-| English   |                  0.05 |      0.007 |
-| Esperanto |                  0.03 |      0.003 |
-| French    |                   0.3 |       0.03 |
-| German    |                    11 |       0.06 |
-| Italian   |                  0.02 |      0.002 |
-| Latin     |                   2.5 |       0.03 |
-| Romanian  |                   0.2 |       0.04 |
-| Russian   |                    16 |       0.03 |
-| Spanish   |                   0.9 |        0.3 |
-| Turkish   |                   1.3 |       0.03 |
-
-These are seconds, on the same CPU and with 16 threads. It can only find counts that are in the file.
-
-Whole sentences work as well; `|` is where the list of letters goes:
-
-```
-./by-numeral/search.out numerals.txt "This sentence contains|and"
-./by-numeral/search.out numerals.txt "This pangram contains|&" abcdefghijklmnopqrstuvwxyz
-```
-
-The second one also uses letters that are neither in the numerals nor in the rest of the sentence, for entries like
-"one b". It doesn't matter which of them are used, so there is only one sentence for every number of them.
-
-| sentence, with the whole alphabet | with tables | by numeral |
-|-----------------------------------|------------:|-----------:|
-| Danish: Denne sætning indeholder  |          10 |       0.05 |
-| English: This pangram contains    |         0.4 |        0.1 |
-| French: Cette phrase contient     |         2.1 |        0.1 |
-| Italian: Questa frase contiene    |         0.1 |       0.02 |
-| Romanian: Fraza aceasta include   |         3.7 |        1.1 |
-
-In some languages the ending depends on the letter that is counted, like "två i:n" but "två f" in Swedish. Then the
-endings go in the file as well, with the letters that have them:
-
-```
-ett @
-två @
-tre @
-@:n = abcdeghijkopqtuvwyzåäö
-```
-
-As soon as it is chosen how many letters of each ending are used, all the endings together are known, so for the rest of
-the search they are the same as the text around the list. The numerals of Dutch, Finnish and Swedish can be searched like
-those of the other languages, `node by-numeral/list.js finnish` prints them.
-
-### Dutch, Finnish and Swedish
+#### Dutch, Finnish and Swedish
 
 In these languages the ending depends on the letter that is counted: it is "twee a's" but "twee s'en" in Dutch, "två i:n"
-but "två f" in Swedish, and "kaksi a:ta" but "kaksi n:ää" in Finnish. Besides the search from above they have a complete search of their own, so that
+but "två f" in Swedish, and "kaksi a:ta" but "kaksi n:ää" in Finnish. They have a search with bounds of their own, so that
 it doesn't slow down the other languages:
 
 ```
 node endings/build.js swedish && ./endings/search.out
 ```
 
-It works like the first complete search but it only finds reflexicons, not whole sentences.
+It only finds reflexicons, not whole sentences. It takes 1.2 seconds for Dutch, 330 for Finnish and 0.4 for Swedish.
 
-| language | reflexicons | without fillers | seconds | by numeral |
-|----------|------------:|----------------:|--------:|-----------:|
-| Dutch    |           8 |               3 |     1.2 |       0.01 |
-| Finnish  |           2 |               1 |     330 |          8 |
-| Swedish  |          73 |               1 |     0.4 |       0.01 |
-
-The Swedish one without fillers is the one that was already known, see below; now it is certain that it is the only one.
+The Swedish reflexicon without fillers is the one that was already known, see below; now it is certain that it is the only one.
 
 In Dutch only s and x get 'en here, as the [official advice](https://taaladvies.net/caoen-of-caos/) says. Some also write
 f'en, l'en, m'en, n'en, r'en and z'en. That gives other reflexicons, and again three of them have no fillers: the ones that
@@ -224,7 +215,7 @@ f'en, l'en, m'en, n'en, r'en and z'en. That gives other reflexicons, and again t
 
 ### Search trees
 
-Open `trees.html` in a browser to see what the complete search goes through, drawn as a tree for every language. Every
+Open `trees.html` in a browser to see what the search with bounds goes through, drawn as a tree for every language. Every
 fork is a choice for the count of a letter. The pink dots are the reflexicons without fillers and the purple ones those
 with fillers. Below it there is a drawing of how wide each tree gets from level to level.
 
