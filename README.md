@@ -80,6 +80,35 @@ To draw them again:
 node tools/trees.js
 ```
 
+### Sega Genesis version
+
+English pangrams can also be searched for on a Sega Genesis / Mega Drive, a console from 1988 with a 7.7 MHz processor:
+
+```
+genesis/build.sh && blastem genesis/build/autograms.bin
+```
+
+No Sega development kit is needed, only node, gcc and a gcc that compiles for the 68000 processor. On Ubuntu and its
+relatives the compilers and the emulator can be installed with:
+
+```
+sudo apt install gcc gcc-m68k-linux-gnu blastem
+```
+
+This was built with version 13.3 of both compilers. It was only tried in the BlastEm emulator, not on a real console.
+
+There are five sentences to choose from and each takes about a minute to search. That is possible because most of the
+work is done in advance: the cartridge holds about 900 KB of tables that tell what the numerals still to be chosen are
+able to supply, so most dead ends are recognized with one or two lookups. To keep the tables small the counts are
+limited, which makes it miss about 1% of all pangrams.
+
+Two of the pangrams it finds are the first ones that Lee Sallows found with the Pangram Machine, built
+for exactly this in 1983:
+
+> This pangram lists four a's, one b, one c, two d's, twenty-nine e's, eight f's, three g's, five h's, eleven i's, one j, one k, three l's, two m's, twenty-two n's, fifteen o's, two p's, one q, seven r's, twenty-six s's, nineteen t's, four u's, five v's, nine w's, two x's, four y's and one z.
+
+> This pangram contains four a's, one b, two c's, one d, thirty e's, six f's, five g's, seven h's, eleven i's, one j, one k, two l's, two m's, eighteen n's, fifteen o's, two p's, one q, five r's, twenty-seven s's, eighteen t's, two u's, seven v's, eight w's, two x's, three y's & one z.
+
 ### Web benchmark
 
 There is also a more static page that just logs the time it takes to find the Romanian reflexicon.
