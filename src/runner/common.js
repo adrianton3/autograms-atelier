@@ -307,7 +307,7 @@
 		const countNonLetters = getCountNonLetters(letters, `${intro} ${lastSeparator}`)
 		const inflatedNonLetters = inflateNonLetters(numerals, countNonLetters, `${intro} ${lastSeparator}`)
 
-		if (inflateNonLetters) {
+		if (inflatedNonLetters) {
 			parts.push(inflatedNonLetters)
 		}
 
