@@ -141,27 +141,44 @@ The languages from above can be searched as well:
 ./by-numeral/search.out <(node by-numeral/list.js romanian)
 ```
 
-Instead of choosing a count for one letter after another, it chooses which numerals are used, from the highest one down.
-Which letter gets which numeral follows from that: once all numerals are chosen the letters in them can be counted, and
+Instead of choosing a count for one letter after another, it chooses which numerals are used: first how many entries like
+"one x" there are, then the others from the highest one down. Which letter gets which numeral follows from that: once all numerals are chosen the letters in them can be counted, and
 the counts have to be exactly the chosen numerals. A small table, made in a few milliseconds, tells how many of
 each letter the numerals that are still to be chosen can supply, so most dead ends are noticed early.
 
 | language  | best of the two above | by numeral |
 |-----------|----------------------:|-----------:|
 | Danish    |                  0.04 |       0.02 |
-| English   |                  0.05 |       0.02 |
+| English   |                  0.05 |       0.01 |
 | Esperanto |                  0.03 |       0.01 |
 | French    |                   0.3 |       0.03 |
-| German    |                    11 |       0.04 |
+| German    |                    11 |       0.05 |
 | Italian   |                  0.02 |      0.003 |
 | Latin     |                   2.5 |       0.05 |
-| Romanian  |                   0.2 |        0.2 |
-| Russian   |                    16 |        0.4 |
-| Spanish   |                   0.9 |        1.9 |
+| Romanian  |                   0.2 |       0.07 |
+| Russian   |                    16 |        0.1 |
+| Spanish   |                   0.9 |        0.9 |
 | Turkish   |                   1.3 |       0.03 |
 
-These are seconds, on the same CPU and with 16 threads. It only finds reflexicons, not whole sentences, and only with
-counts that are in the file.
+These are seconds, on the same CPU and with 16 threads. It can only find counts that are in the file.
+
+Whole sentences work as well; `|` is where the list of letters goes:
+
+```
+./by-numeral/search.out numerals.txt "This sentence contains|and"
+./by-numeral/search.out numerals.txt "This pangram contains|&" abcdefghijklmnopqrstuvwxyz
+```
+
+The second one also uses letters that are neither in the numerals nor in the rest of the sentence, for entries like
+"one b". It doesn't matter which of them are used, so there is only one sentence for every number of them.
+
+| sentence, with the whole alphabet | with tables | by numeral |
+|-----------------------------------|------------:|-----------:|
+| Danish: Denne sætning indeholder  |          11 |        0.5 |
+| English: This pangram contains    |         0.4 |          1 |
+| French: Cette phrase contient     |         2.2 |        0.3 |
+| Italian: Questa frase contiene    |         0.1 |       0.05 |
+| Romanian: Fraza aceasta include   |         3.7 |         39 |
 
 ### Finnish and Swedish
 

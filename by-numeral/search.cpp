@@ -1,6 +1,10 @@
-// Finds all reflexicons for a list of numerals that it has never seen before.
+// Finds all reflexicons or autograms for a list of numerals that it has never seen before.
 //
-// Usage: search.out <file>
+// Usage: search.out <file> [sentence] [more letters]
+//
+//   search.out numerals.txt                                                         reflexicons
+//   search.out numerals.txt "This sentence contains|and"                            autograms; | is where the list goes
+//   search.out numerals.txt "This pangram lists|and" abcdefghijklmnopqrstuvwxyz     also with "one b", "one c", ...
 //
 // The file has one numeral per line, starting with 1, and @ where the letter goes:
 //
@@ -13,10 +17,11 @@
 // The other searches choose a count for every letter. How long that takes depends a lot on which letters go first, and
 // finding a good order takes longer than the search. This one chooses which numerals are used, from the highest one
 // down, and doesn't care which letter gets which: with all numerals chosen, every letter can be counted, and those
-// counts have to be exactly the chosen numerals.
+// counts have to be exactly the chosen numerals. Only the number of entries like "one x" is chosen before all others.
 //
 // Everything has a balance: its count minus the letters it takes to write it. "three e's" is at 3 - 7 = -4 while
-// "forty e's" is at 40 - 7 = 33. Every letter that is written gets counted, so all balances together have to be 0.
+// "forty e's" is at 40 - 7 = 33. Every letter that is written gets counted, so all balances together have to be 0, or
+// the number of letters in the rest of the sentence.
 
 #include <algorithm>
 #include <atomic>
@@ -31,6 +36,7 @@
 #include <iostream>
 #include <map>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -59,12 +65,18 @@ double elapsed () {
 
 // ---------------------------------------------------------------- numerals
 
-std::vector<std::string> letters;  // all the letters that appear in the numerals
 std::vector<std::string> numerals; // numerals[3] is "three @'s"; numerals[0] is not used
+std::string intro, lastSeparator; // "This sentence contains" and "and"; empty when looking for reflexicons
+std::vector<std::string> letters; // all the letters that appear in the numerals or the rest of the sentence
+std::vector<std::string> moreLetters; // can only be used for entries like "one x"
+
 alignas(32) uint8_t supply[numeralsMax + 1][32]; // [numeral][letter]: how often a numeral contains a letter
 int balances[numeralsMax + 1];
+alignas(32) uint8_t supplyOfRest[32]; // how often each letter is in the rest of the sentence
+int restLength = 0;
 
 int letterCount () { return letters.size(); }
+int moreCount () { return moreLetters.size(); }
 int numeralMax () { return numerals.size() - 1; }
 Vec supplyOf (int numeral) { return _mm256_load_si256(reinterpret_cast<const Vec*>(supply[numeral])); }
 
@@ -89,6 +101,12 @@ void forEachLetter (const std::string& text, const T& callback) {
     }
 }
 
+void readSentence (const std::string& sentence) {
+    const auto bar = sentence.find('|');
+    intro = sentence.substr(0, bar);
+    if (bar != std::string::npos) { lastSeparator = sentence.substr(bar + 1); }
+}
+
 void readNumerals (const std::string& path) {
     std::ifstream file { path };
     if (!file) { throw std::runtime_error("can't read " + path); }
@@ -107,9 +125,13 @@ void readNumerals (const std::string& path) {
         if (isPlain) { numerals[i] += " @"; }
         if (!hasLetter(numerals[i])) { throw std::runtime_error("there is no @ in: " + numerals[i]); }
     }
+}
 
+void prepareLetters (const std::string& more) {
     std::map<std::string, int> indices;
-    for (const auto& numeral : numerals) { forEachLetter(numeral, [&] (const auto& letter) { indices[letter] = 0; }); }
+    const auto add = [&] (const auto& letter) { indices[letter] = 0; };
+    for (const auto& numeral : numerals) { forEachLetter(numeral, add); }
+    forEachLetter(intro + lastSeparator, add);
     if (indices.size() > lettersMax) { throw std::runtime_error("more than " + std::to_string(lettersMax) + " different letters"); }
 
     for (auto& [letter, index] : indices) {
@@ -126,6 +148,16 @@ void readNumerals (const std::string& path) {
         if (length > 255) { throw std::runtime_error("this is too long: " + numerals[i]); }
         balances[i] = i - 1 - length; // 1 for the letter that is counted
     }
+
+    forEachLetter(intro + lastSeparator, [&] (const auto& letter) {
+        supplyOfRest[indices[letter]]++;
+        restLength++;
+    });
+    if (restLength > 255) { throw std::runtime_error("the sentence is too long"); }
+
+    std::set<std::string> others;
+    forEachLetter(more, [&] (const auto& letter) { if (!indices.contains(letter)) { others.insert(letter); } });
+    moreLetters.assign(others.begin(), others.end());
 }
 
 // ---------------------------------------------------------------- what can still be supplied
@@ -140,7 +172,7 @@ bool isPossible (const Supply& supply) { return _mm256_extract_epi8(supply.least
 std::vector<Supply> supplies; // see getSupplies
 int balanceMin, balanceMax;   // sums of balances that are in the table
 
-// For numerals from 1 to `highest` with balances that add up to `balance`: [n] is what n of them supply
+// For numerals from 2 to `highest` with balances that add up to `balance`: [n] is what n of them supply
 Supply* getSupplies (int highest, int balance) {
     const size_t row = static_cast<size_t>(highest) * (balanceMax - balanceMin + 1) + (balance - balanceMin);
     return &supplies[row * (letterCount() + 1)];
@@ -148,21 +180,22 @@ Supply* getSupplies (int highest, int balance) {
 
 void prepareSupplies () {
     const int entriesMax = letterCount();
-    balanceMin = std::min(0, entriesMax * *std::min_element(balances + 1, balances + numeralMax() + 1));
+    balanceMin = std::min(0, entriesMax * *std::min_element(balances + 2, balances + numeralMax() + 1));
 
-    // From some numeral on no balance is negative. The ones up to there can add up to at most balanceMax. The ones after
-    // it only make a sum higher, and they are chosen first, so what is left to do can't be higher than balanceMax either.
+    // From some numeral on no balance is negative. The ones up to there can add up to at most entriesMax * balances[i].
+    // The ones after it only make a sum higher, and they are chosen first, so what is left to do can only be higher than
+    // that if it was from the start, see getStart.
     int lastNegative = 0;
-    for (int i = 1; i <= numeralMax(); i++) { if (balances[i] < 0) { lastNegative = i; } }
-    balanceMax = 0;
-    for (int i = 1; i <= lastNegative; i++) { balanceMax = std::max(balanceMax, entriesMax * balances[i]); }
+    for (int i = 2; i <= numeralMax(); i++) { if (balances[i] < 0) { lastNegative = i; } }
+    balanceMax = restLength - std::min(balances[1], 0) * (letterCount() + moreCount());
+    for (int i = 2; i <= lastNegative; i++) { balanceMax = std::max(balanceMax, entriesMax * balances[i]); }
 
     const size_t size = static_cast<size_t>(numeralMax() + 1) * (balanceMax - balanceMin + 1) * (entriesMax + 1);
     if (size > suppliesMax) { throw std::runtime_error("the numerals are too long, this would take too much memory"); }
     supplies.assign(size, nothingPossible);
-    getSupplies(0, 0)[0] = { _mm256_setzero_si256(), _mm256_setzero_si256() };
+    getSupplies(1, 0)[0] = { _mm256_setzero_si256(), _mm256_setzero_si256() };
 
-    for (int i = 1; i <= numeralMax(); i++) {
+    for (int i = 2; i <= numeralMax(); i++) {
         std::copy(getSupplies(i - 1, balanceMin), getSupplies(i, balanceMin), getSupplies(i, balanceMin));
 
         const int from = std::max(balanceMin, balanceMin + balances[i]), to = std::min(balanceMax, balanceMax + balances[i]);
@@ -184,13 +217,23 @@ void prepareSupplies () {
 std::mutex outputMutex;
 size_t solutionCount = 0;
 
-void output (const std::vector<int>& counts) {
-    std::string text;
-    for (int j = 0; j < letterCount(); j++) {
-        if (counts[j] == 0) { continue; }
-        if (!text.empty()) { text += ", "; }
-        for (const char c : numerals[counts[j]]) { if (c == '@') { text += letters[j]; } else { text += c; } }
+// Writes everything out; the first few of `moreLetters` are added as "one x"
+void output (const std::vector<int>& counts, int moreUsed) {
+    std::map<std::string, int> all; // alphabetically
+    for (int j = 0; j < letterCount(); j++) { if (counts[j] > 0) { all[letters[j]] = counts[j]; } }
+    for (int k = 0; k < moreUsed; k++) { all[moreLetters[k]] = 1; }
+
+    std::string text = intro;
+    size_t index = 0;
+    for (const auto& [letter, count] : all) {
+        index++;
+        const bool isLast = index == all.size() && !lastSeparator.empty();
+        if (index > 1 && !isLast) { text += ","; }
+        if (isLast) { text += " " + lastSeparator; }
+        if (!text.empty()) { text += " "; }
+        for (const char c : numerals[count]) { if (c == '@') { text += letter; } else { text += c; } }
     }
+    if (!intro.empty()) { text += "."; }
 
     std::scoped_lock lock { outputMutex };
     solutionCount++;
@@ -200,11 +243,12 @@ void output (const std::vector<int>& counts) {
 // ---------------------------------------------------------------- search
 
 struct State {
-    Vec supplied;       // how often each letter appears in the chosen numerals
+    Vec supplied;       // how often each letter appears in the chosen numerals and the rest of the sentence
     int balance;        // what the balances of the numerals that are still to be chosen have to add up to
     uint32_t sizes;     // bit n is set if there can be n more of them
+    int fillerCount;    // the number of entries like "one x"
     int chosenCount;
-    uint8_t chosen[32]; // the highest one first; only those from 2 on, see addFillers
+    uint8_t chosen[32]; // all other entries, the highest one first
 };
 
 // Which letters appear at least this many times? One bit for each
@@ -218,7 +262,7 @@ bool canTurnOutRight (const State& state, int entryCount, Vec least, Vec most) {
     const auto& chosen = state.chosen;
     const int last = state.chosenCount - 1;
 
-    // every letter needs an entry
+    // every letter that appears needs an entry, and that isn't a filler
     if (std::popcount(getAtLeast(least, 1)) > entryCount) { return false; }
 
     // from now on there won't be any numerals above the last one
@@ -272,34 +316,44 @@ State choose (const State& state, int numeral) {
     return next;
 }
 
-// Fills up with entries like "one x". Those are letters that don't appear anywhere else, so it doesn't matter which of
-// them are taken: every selection is a solution.
-void addFillers (const State& state) {
+// Fillers are letters that don't appear anywhere else, so all that matters for the search is how many there are
+State getStart (int fillerCount) {
+    State start {};
+    start.fillerCount = fillerCount;
+    start.supplied = _mm256_load_si256(reinterpret_cast<const Vec*>(supplyOfRest));
+    for (int i = 0; i < fillerCount; i++) { start.supplied = _mm256_adds_epu8(start.supplied, supplyOf(1)); }
+    start.balance = restLength - fillerCount * balances[1];
+
+    const int sizeMax = std::min(letterCount(), letterCount() + moreCount() - fillerCount);
+    for (int size = 0; size <= sizeMax; size++) { start.sizes |= uint32_t { 1 } << size; }
+
+    return start;
+}
+
+// All numerals are chosen: do the letters appear that many times? Every selection of fillers is a solution. `moreLetters`
+// can be a lot of letters, so for them only the first selection is written, not the ones with other letters instead.
+void finish (const State& state) {
+    if (state.balance != 0 || state.chosenCount + state.fillerCount == 0) { return; }
+
     alignas(32) uint8_t supplied[32];
     _mm256_store_si256(reinterpret_cast<Vec*>(supplied), state.supplied);
 
-    int balance = state.balance;
-    for (int fillerCount = 0; state.chosenCount + fillerCount <= letterCount() && balance <= 0; fillerCount++) {
-        if (balance == 0 && state.chosenCount + fillerCount > 0) {
-            std::vector<int> counts, sorted, unused;
-            for (int j = 0; j < letterCount(); j++) {
-                const int total = supplied[j] + fillerCount * supply[1][j];
-                counts.push_back(total > 0 ? total + 1 : 0);
-                if (total > 0) { sorted.push_back(total + 1); } else { unused.push_back(j); }
-            }
-            std::sort(sorted.rbegin(), sorted.rend());
+    std::vector<int> counts, sorted, unused;
+    for (int j = 0; j < letterCount(); j++) {
+        counts.push_back(supplied[j] > 0 ? supplied[j] + 1 : 0);
+        if (supplied[j] > 0) { sorted.push_back(counts[j]); } else { unused.push_back(j); }
+    }
+    std::sort(sorted.rbegin(), sorted.rend());
+    if (!std::equal(sorted.begin(), sorted.end(), state.chosen, state.chosen + state.chosenCount)) { return; }
 
-            const bool isRight = std::equal(sorted.begin(), sorted.end(), state.chosen, state.chosen + state.chosenCount);
-            if (isRight && fillerCount <= static_cast<int>(unused.size())) {
-                std::vector<bool> isTaken(unused.size());
-                std::fill_n(isTaken.begin(), fillerCount, true);
-                do {
-                    for (size_t k = 0; k < unused.size(); k++) { counts[unused[k]] = isTaken[k]; }
-                    output(counts);
-                } while (std::prev_permutation(isTaken.begin(), isTaken.end()));
-            }
-        }
-        balance -= balances[1];
+    const int unusedCount = unused.size();
+    for (int moreUsed = std::max(0, state.fillerCount - unusedCount); moreUsed <= std::min(state.fillerCount, moreCount()); moreUsed++) {
+        std::vector<bool> isTaken(unusedCount);
+        std::fill_n(isTaken.begin(), state.fillerCount - moreUsed, true);
+        do {
+            for (int k = 0; k < unusedCount; k++) { counts[unused[k]] = isTaken[k]; }
+            output(counts, moreUsed);
+        } while (std::prev_permutation(isTaken.begin(), isTaken.end()));
     }
 }
 
@@ -308,7 +362,7 @@ template<typename T>
 void search (const State& state, int depth, const T& callback) {
     if (state.chosenCount == depth) { return callback(state); }
 
-    addFillers(state);
+    if (state.sizes & 1) { finish(state); }
 
     const int highest = state.chosenCount > 0 ? state.chosen[state.chosenCount - 1] : numeralMax();
     for (int numeral = highest; numeral >= 2; numeral--) {
@@ -318,12 +372,11 @@ void search (const State& state, int depth, const T& callback) {
 }
 
 void run () {
-    State start {};
-    for (int size = 1; size <= letterCount(); size++) { start.sizes |= uint32_t { 1 } << size; }
-
     // the first few numerals are chosen by a single thread, what is left to do after that is handed out to all of them
     std::vector<State> tasks;
-    search(start, 3, [&] (const State& state) { tasks.push_back(state); });
+    for (int fillerCount = 0; fillerCount <= letterCount() + moreCount(); fillerCount++) {
+        search(getStart(fillerCount), 3, [&] (const State& state) { tasks.push_back(state); });
+    }
 
     std::atomic<size_t> taskIndex { 0 };
     const auto pick = [&] {
@@ -339,14 +392,16 @@ void run () {
 }
 
 int main (int argc, char** argv) {
-    if (argc != 2) {
-        std::cerr << "Usage: " << argv[0] << " <file with one numeral per line>" << std::endl;
+    if (argc < 2 || argc > 4) {
+        std::cerr << "Usage: " << argv[0] << " <file with one numeral per line> [\"intro|last separator\"] [more letters]" << std::endl;
         return 1;
     }
 
     try {
         if (!std::setlocale(LC_CTYPE, "C.UTF-8")) { throw std::runtime_error("the locale C.UTF-8 is missing"); }
         readNumerals(argv[1]);
+        if (argc > 2) { readSentence(argv[2]); }
+        prepareLetters(argc > 3 ? argv[3] : "");
         prepareSupplies();
         run();
     } catch (const std::exception& error) {
