@@ -71,4 +71,4 @@ const source = expand(template, {
 
 fs.writeFileSync(path.join(__dirname, 'runner.cpp'), source)
 
-execFileSync('clang++', ['./runner.cpp', '-std=c++17', '-O3'])
+execFileSync('g++', ['./runner.cpp', '-std=c++23', '-O3', '-march=native', '-Wall', '-Wextra'])

@@ -50,7 +50,7 @@ void distribute () {
         const auto& aPrefix = a.prefix;
         const auto& bPrefix = b.prefix;
 
-        for (auto i = 0; i < aPrefix.size(); i++) {
+        for (size_t i = 0; i < aPrefix.size(); i++) {
             if (aPrefix[i] > bPrefix[i]) {
                 return false;
             } else if (aPrefix[i] < bPrefix[i]) {

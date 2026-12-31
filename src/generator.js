@@ -45,11 +45,15 @@ function generateBrute (alphabet, numerals, startStrings, fudge) {
 	push(`template<typename T>`)
 	push(`void runBrute (const T& prefix) {`)
 
-	push(`constexpr std::array<std::array<int, ${countStartRest[0].length}>, ${countStartRest.length}> countStartRest {{`)
+	const hasIntros = countStartRest.length > 1 || countStartRest[0].some((count) => count !== 0)
 
-	countStartRest.forEach((entry) => { push(`	{ ${entry.join(', ')} }, `) })
+	if (hasIntros) {
+		push(`constexpr std::array<std::array<int, ${countStartRest[0].length}>, ${countStartRest.length}> countStartRest {{`)
 
-	push(`	}};`)
+		countStartRest.forEach((entry) => { push(`	{ ${entry.join(', ')} }, `) })
+
+		push(`	}};`)
+	}
 
 	push(`	constexpr std::array<int, ${spanForIndex.length}> spanForIndex { ${spanForIndex.join(', ')} };`)
 
@@ -73,7 +77,8 @@ function generateBrute (alphabet, numerals, startStrings, fudge) {
 		`				min = 1;`,
 		`			}`,
 		``,
-		// `				sum[index]++;`, // moving this out somehow makes it slower
+		`			sum[index]++;`,
+		``,
 		`			for (auto i = min; i <= max; i++) {`,
 		`				solution[index] = i;`,
 		`				const auto& signature = signatures[i];`,
@@ -82,8 +87,6 @@ function generateBrute (alphabet, numerals, startStrings, fudge) {
 		`				for (auto j = 0; j < ${indexMax}; j++) {`,
 		`					sum[j] += signature[j];`,
 		`				}`,
-		``,
-		`				sum[index]++;`,
 		``,
 		`				// validate partial`,
 		`				bool partial = true;`,
@@ -104,9 +107,9 @@ function generateBrute (alphabet, numerals, startStrings, fudge) {
 		`					sum[j] -= signature[j];`,
 		`				}`,
 		``,
-		`				sum[index]--;`,
 		`			}`,
-		// `				sum[index]--;`, // moving this out somehow makes it slower
+		``,
+		`			sum[index]--;`,
 		`		} else {`,
 		`			const auto min = sum[index];`,
 		`			const auto max = std::min(min + spanForIndex[index], ${maxMax});`,
@@ -125,7 +128,7 @@ function generateBrute (alphabet, numerals, startStrings, fudge) {
 		``,
 	)
 
-	if (countStartRest.length === 1 && countStartRest[0].every((count) => count === 0)) {
+	if (!hasIntros) {
 		push(
 			`				bool valid = true;`,
 			`				for (auto k = 0; k < ${indexMax}; k++) {`,
@@ -166,7 +169,7 @@ function generateBrute (alphabet, numerals, startStrings, fudge) {
 
 	push(
 		`	const auto setPrefix = [&] (auto& prefix) {`,
-		`		for (auto index = 0; index < prefix.size(); index++) {`,
+		`		for (size_t index = 0; index < prefix.size(); index++) {`,
 		`			// apply partial`,
 		`			solution[index] = prefix[index];`,
 		`			const auto& signature = signatures[prefix[index]];`,

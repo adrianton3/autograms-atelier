@@ -47,7 +47,7 @@ void outputPartial (const T& partial) {
 
 std::vector<std::thread> threads;
 
-int partialIndex;
+size_t partialIndex;
 
 std::mutex pickMutex;
 
@@ -80,7 +80,7 @@ void distribute (int threadCount) {
         const auto& aPrefix = a.prefix;
         const auto& bPrefix = b.prefix;
 
-        for (auto i = 0; i < aPrefix.size(); i++) {
+        for (size_t i = 0; i < aPrefix.size(); i++) {
             if (aPrefix[i] > bPrefix[i]) {
                 return false;
             } else if (aPrefix[i] < bPrefix[i]) {
