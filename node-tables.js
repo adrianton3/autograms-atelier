@@ -20,6 +20,7 @@ const { prepare } = require('./src/runner/common')
 
 // The order in which letters are searched. It only affects the speed, all solutions are found regardless.
 const tunings = {
+    danish: 'erogtdasynhfkilmjv',
     english: 'hgrxusivfownlyet',
     french: 'eraphtgvcuszfidnxoq',
     italian: 'voetrqunascdi',

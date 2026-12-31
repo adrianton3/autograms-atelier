@@ -1,0 +1,96 @@
+(() => {
+	'use strict'
+
+	const danish = {
+		alphabet: 'abcdefghijklmnopqrstuvwxyzæøå',
+		intros: [
+			'Denne sætning indeholder',
+		],
+		lastSeparators: [
+			'og',
+		],
+		numerals: [
+			'',
+			// letters are neuter, 'et a', but it is 'enogtyve' regardless of gender
+			'et @',
+			"to @'er",
+			"tre @'er",
+			"fire @'er",
+			"fem @'er",
+			"seks @'er",
+			"syv @'er",
+			"otte @'er",
+			"ni @'er",
+			"ti @'er",
+			"elleve @'er",
+			"tolv @'er",
+			"tretten @'er",
+			"fjorten @'er",
+			"femten @'er",
+			"seksten @'er",
+			"sytten @'er",
+			"atten @'er",
+			"nitten @'er",
+			"tyve @'er",
+			"enogtyve @'er",
+			"toogtyve @'er",
+			"treogtyve @'er",
+			"fireogtyve @'er",
+			"femogtyve @'er",
+			"seksogtyve @'er",
+			"syvogtyve @'er",
+			"otteogtyve @'er",
+			"niogtyve @'er",
+			"tredive @'er",
+			"enogtredive @'er",
+			"toogtredive @'er",
+			"treogtredive @'er",
+			"fireogtredive @'er",
+			"femogtredive @'er",
+			"seksogtredive @'er",
+			"syvogtredive @'er",
+			"otteogtredive @'er",
+			"niogtredive @'er",
+			"fyrre @'er",
+			"enogfyrre @'er",
+			"toogfyrre @'er",
+			"treogfyrre @'er",
+			"fireogfyrre @'er",
+			"femogfyrre @'er",
+			"seksogfyrre @'er",
+			"syvogfyrre @'er",
+			"otteogfyrre @'er",
+			"niogfyrre @'er",
+			"halvtreds @'er",
+			"enoghalvtreds @'er",
+			"tooghalvtreds @'er",
+			"treoghalvtreds @'er",
+			"fireoghalvtreds @'er",
+			"femoghalvtreds @'er",
+			"seksoghalvtreds @'er",
+			"syvoghalvtreds @'er",
+			"otteoghalvtreds @'er",
+			"nioghalvtreds @'er",
+			"tres @'er",
+			"enogtres @'er",
+			"toogtres @'er",
+			"treogtres @'er",
+			"fireogtres @'er",
+			"femogtres @'er",
+			"seksogtres @'er",
+			"syvogtres @'er",
+			"otteogtres @'er",
+			"niogtres @'er",
+			"halvfjerds @'er",
+		],
+	}
+
+	if (typeof window === 'undefined' && typeof WorkerGlobalScope === 'undefined') {
+		Object.assign(module.exports, danish)
+	} else {
+		auto.languages = auto.languages || {}
+		Object.assign(auto.languages, {
+			danish,
+		})
+	}
+})()

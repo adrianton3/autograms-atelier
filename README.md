@@ -1,4 +1,4 @@
-Find autograms and reflexicons in English, Esperanto, French, German, Italian, Latin, Romanian, Russian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
+Find autograms and reflexicons in Danish, English, Esperanto, French, German, Italian, Latin, Romanian, Russian, Spanish and Turkish, and reflexicons in Finnish and Swedish.
 
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
@@ -46,6 +46,7 @@ already promised, or would supply too many of them
 
 | language  | reflexicons | without fillers | seconds |
 |-----------|------------:|----------------:|--------:|
+| Danish    |         912 |               3 |    0.06 |
 | English   |          14 |               3 |     0.1 |
 | Esperanto |           1 |               1 |    0.03 |
 | French    |        3802 |               4 |     0.8 |
@@ -81,7 +82,7 @@ node tools/tune.js romanian
 
 ### Complete search with tables
 
-This one also finds everything, and it is faster for most languages:
+This one also finds everything, and for about half of the languages it is faster:
 
 ```
 node node-tables.js romanian && ./tables.out
@@ -93,6 +94,7 @@ search, so recognizing a dead end takes a single lookup. The Sega Genesis versio
 
 | language  | complete search | with tables |
 |-----------|----------------:|------------:|
+| Danish    |            0.06 |         1.2 |
 | English   |             0.1 |        0.05 |
 | Esperanto |            0.03 |        0.04 |
 | French    |             0.8 |         0.3 |
@@ -195,6 +197,14 @@ to find than the ones in the other available languages.
 https://adrianton3.github.io/autograms/bench.html
 
 ### Autograms found by this project
+
+#### Danish reflexicons
+
+> To a'er, atten e'er, tre l'er, tre n'er, tre o'er, tretten r'er, elleve t'er, to v'er
+
+> Tyve e'er, to f'er, to k'er, to m'er, tre n'er, seks o'er, femten r'er, tre s'er, tretten t'er, to v'er, to y'er
+
+> Femogtyve e'er, fem f'er, to g'er, fire i'er, to k'er, tre m'er, fire n'er, seks o'er, nitten r'er, tre s'er, tretten t'er, to v'er, to y'er
 
 #### Esperanto reflexicon
 

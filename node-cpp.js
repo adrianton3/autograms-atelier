@@ -22,6 +22,7 @@ function expand (source, map) {
 }
 
 const languages = {
+    danish: require('./languages/danish'),
     english: require('./languages/english'),
     esperanto: require('./languages/esperanto'),
     french: require('./languages/french'),

@@ -26,7 +26,7 @@ const growth = (value, listed) => 1.5 + Math.log2(value / listed)
 const guessMax = (max, value, listed) => Math.floor(max * growth(value, listed))
 const spareLetters = 2
 const listedMin = 21
-const newLettersMax = 2 // letters that only show up in numerals that are not in the list
+const newLettersMax = 3 // letters that are missing in the list; up to 21 Danish lacks u, h and d
 
 const sum = (values) => values.reduce((a, b) => a + b, 0)
 
