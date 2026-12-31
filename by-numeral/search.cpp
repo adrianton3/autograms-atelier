@@ -14,10 +14,21 @@
 //
 // If there is no @ in the whole file then the letter goes after the numeral: "one a".
 //
+// In some languages the ending depends on the letter, as in "två a:n" but "två f". Then the endings go in the same file, with
+// the letters that have them. They are for all numerals from 2 on; letters that aren't listed don't have an ending:
+//
+//   ett @
+//   två @
+//   @:n = abcdeghijkopqtuvwyzåäö
+//
 // The other searches choose a count for every letter. How long that takes depends a lot on which letters go first, and
 // finding a good order takes longer than the search. This one chooses which numerals are used, from the highest one
 // down, and doesn't care which letter gets which: with all numerals chosen, every letter can be counted, and those
-// counts have to be exactly the chosen numerals. Only the number of entries like "one x" is chosen before all others.
+// counts have to be exactly the chosen numerals.
+//
+// Before that it chooses how many entries like "one x" there are, and how many letters of each ending are used in the
+// others. Those endings always stay the same, no matter which numerals are chosen, so they are treated like the rest of
+// the sentence.
 //
 // Everything has a balance: its count minus the letters it takes to write it. "three e's" is at 3 - 7 = -4 while
 // "forty e's" is at 40 - 7 = 33. Every letter that is written gets counted, so all balances together have to be 0, or
@@ -54,6 +65,7 @@ using Vec = __m256i;
 
 constexpr int lettersMax = 30;
 constexpr int numeralsMax = 250;
+constexpr int endingsMax = 16;
 constexpr int unusedLane = 31; // never a letter
 constexpr size_t suppliesMax = 1 << 24; // 1 GB
 
@@ -74,6 +86,18 @@ alignas(32) uint8_t supply[numeralsMax + 1][32]; // [numeral][letter]: how often
 int balances[numeralsMax + 1];
 alignas(32) uint8_t supplyOfRest[32]; // how often each letter is in the rest of the sentence
 int restLength = 0;
+
+struct Ending {
+    std::string text;
+    std::string letters {}; // the ones that have it
+    uint32_t mask = 0;      // the same, one bit for each; only for those that are used, see prepareLetters
+    Vec supply = _mm256_setzero_si256();
+    int length = 0;
+
+    int letterCount () const { return std::popcount(mask); }
+};
+
+std::vector<Ending> endings { { "" } }; // the first one is for letters without an ending
 
 int letterCount () { return letters.size(); }
 int moreCount () { return moreLetters.size(); }
@@ -111,11 +135,22 @@ void readNumerals (const std::string& path) {
     std::ifstream file { path };
     if (!file) { throw std::runtime_error("can't read " + path); }
 
+    const auto trim = [] (std::string text) {
+        while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) { text.pop_back(); }
+        return text;
+    };
+
     numerals = { "" };
     for (std::string line; std::getline(file, line);) {
-        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) { line.pop_back(); }
-        if (!line.empty()) { numerals.push_back(line); }
+        line = trim(line);
+        const auto equals = line.find('=');
+        if (line.starts_with('@') && equals != std::string::npos) {
+            endings.push_back({ trim(line.substr(1, equals - 1)), line.substr(equals + 1) });
+        } else if (!line.empty()) {
+            numerals.push_back(line);
+        }
     }
+    if (endings.size() > endingsMax) { throw std::runtime_error("more than " + std::to_string(endingsMax - 1) + " endings"); }
     if (numeralMax() < 2) { throw std::runtime_error("at least 2 numerals are needed"); }
     if (numeralMax() > numeralsMax) { throw std::runtime_error("more than " + std::to_string(numeralsMax) + " numerals"); }
 
@@ -132,6 +167,18 @@ void prepareLetters (const std::string& more) {
     const auto add = [&] (const auto& letter) { indices[letter] = 0; };
     for (const auto& numeral : numerals) { forEachLetter(numeral, add); }
     forEachLetter(intro + lastSeparator, add);
+
+    // an ending is only used if one of its letters is, and then its own letters are used as well
+    const auto isUsed = [&] (const Ending& ending) {
+        bool isAnyUsed = false;
+        forEachLetter(ending.letters, [&] (const auto& letter) { isAnyUsed |= indices.contains(letter); });
+        return isAnyUsed;
+    };
+    for (size_t before = 0; before != indices.size();) {
+        before = indices.size();
+        for (const auto& ending : endings) { if (isUsed(ending)) { forEachLetter(ending.text, add); } }
+    }
+
     if (indices.size() > lettersMax) { throw std::runtime_error("more than " + std::to_string(lettersMax) + " different letters"); }
 
     for (auto& [letter, index] : indices) {
@@ -154,6 +201,22 @@ void prepareLetters (const std::string& more) {
         restLength++;
     });
     if (restLength > 255) { throw std::runtime_error("the sentence is too long"); }
+
+    uint32_t withEnding = 0;
+    for (auto& ending : endings) {
+        forEachLetter(ending.letters, [&] (const auto& letter) {
+            if (!indices.contains(letter)) { return; }
+            const uint32_t bit = uint32_t { 1 } << indices[letter];
+            if (withEnding & bit) { throw std::runtime_error("this letter is listed twice: " + letter); }
+            withEnding |= bit;
+            ending.mask |= bit;
+        });
+
+        alignas(32) uint8_t counts[32] {};
+        if (ending.mask) { forEachLetter(ending.text, [&] (const auto& letter) { counts[indices[letter]]++; ending.length++; }); }
+        ending.supply = _mm256_load_si256(reinterpret_cast<const Vec*>(counts));
+    }
+    endings[0].mask = ((uint32_t { 1 } << letterCount()) - 1) & ~withEnding;
 
     std::set<std::string> others;
     forEachLetter(more, [&] (const auto& letter) { if (!indices.contains(letter)) { others.insert(letter); } });
@@ -184,10 +247,11 @@ void prepareSupplies () {
 
     // From some numeral on no balance is negative. The ones up to there can add up to at most entriesMax * balances[i].
     // The ones after it only make a sum higher, and they are chosen first, so what is left to do can only be higher than
-    // that if it was from the start, see getStart.
+    // that if it was from the start: because of the rest of the sentence, the endings and entries like "one x".
     int lastNegative = 0;
     for (int i = 2; i <= numeralMax(); i++) { if (balances[i] < 0) { lastNegative = i; } }
     balanceMax = restLength - std::min(balances[1], 0) * (letterCount() + moreCount());
+    for (const auto& ending : endings) { balanceMax += ending.letterCount() * ending.length; }
     for (int i = 2; i <= lastNegative; i++) { balanceMax = std::max(balanceMax, entriesMax * balances[i]); }
 
     const size_t size = static_cast<size_t>(numeralMax() + 1) * (balanceMax - balanceMin + 1) * (entriesMax + 1);
@@ -219,19 +283,25 @@ size_t solutionCount = 0;
 
 // Writes everything out; the first few of `moreLetters` are added as "one x"
 void output (const std::vector<int>& counts, int moreUsed) {
-    std::map<std::string, int> all; // alphabetically
-    for (int j = 0; j < letterCount(); j++) { if (counts[j] > 0) { all[letters[j]] = counts[j]; } }
-    for (int k = 0; k < moreUsed; k++) { all[moreLetters[k]] = 1; }
+    std::map<std::string, std::string> all; // alphabetically
+    const auto add = [&] (const std::string& letter, int count, const std::string& ending) {
+        for (const char c : numerals[count]) { if (c == '@') { all[letter] += letter + ending; } else { all[letter] += c; } }
+    };
+    for (int j = 0; j < letterCount(); j++) {
+        const auto ending = std::find_if(endings.begin(), endings.end(), [&] (const auto& other) { return other.mask >> j & 1; });
+        if (counts[j] > 0) { add(letters[j], counts[j], counts[j] > 1 ? ending->text : ""); }
+    }
+    for (int k = 0; k < moreUsed; k++) { add(moreLetters[k], 1, ""); }
 
     std::string text = intro;
     size_t index = 0;
-    for (const auto& [letter, count] : all) {
+    for (const auto& [letter, entry] : all) {
         index++;
         const bool isLast = index == all.size() && !lastSeparator.empty();
         if (index > 1 && !isLast) { text += ","; }
         if (isLast) { text += " " + lastSeparator; }
         if (!text.empty()) { text += " "; }
-        for (const char c : numerals[count]) { if (c == '@') { text += letter; } else { text += c; } }
+        text += entry;
     }
     if (!intro.empty()) { text += "."; }
 
@@ -243,12 +313,13 @@ void output (const std::vector<int>& counts, int moreUsed) {
 // ---------------------------------------------------------------- search
 
 struct State {
-    Vec supplied;       // how often each letter appears in the chosen numerals and the rest of the sentence
+    Vec supplied;       // how often each letter appears in the rest of the sentence, the endings and the chosen numerals
     int balance;        // what the balances of the numerals that are still to be chosen have to add up to
-    uint32_t sizes;     // bit n is set if there can be n more of them
+    int left;           // how many of them there are
     int fillerCount;    // the number of entries like "one x"
     int chosenCount;
-    uint8_t chosen[32]; // all other entries, the highest one first
+    uint8_t chosen[32]; // the numerals of all other entries, the highest one first
+    uint8_t usedCounts[endingsMax]; // how many of the letters with each ending are used, without fillers
 };
 
 // Which letters appear at least this many times? One bit for each
@@ -256,30 +327,40 @@ uint32_t getAtLeast (Vec supplied, int count) {
     return _mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_max_epu8(supplied, _mm256_set1_epi8(count)), supplied));
 }
 
-// Can the chosen numerals still turn out right if each letter appears between `least` and `most` times in the end?
-// The final count of a letter is one higher, for the entry of the letter itself.
-bool canTurnOutRight (const State& state, int entryCount, Vec least, Vec most) {
-    const auto& chosen = state.chosen;
-    const int last = state.chosenCount - 1;
+// Can this still turn out right with numerals up to `highest`?
+bool isPromising (const State& state, int highest) {
+    if (state.balance < balanceMin || state.balance > balanceMax) { return false; }
 
-    // every letter that appears needs an entry, and that isn't a filler
-    if (std::popcount(getAtLeast(least, 1)) > entryCount) { return false; }
+    const auto& left = getSupplies(highest, state.balance)[state.left];
+    if (!isPossible(left)) { return false; }
 
-    // from now on there won't be any numerals above the last one
-    const auto above = getAtLeast(least, chosen[last]);
+    // Each letter appears between `least` and `most` times in the end. Its count is one higher, for the entry itself.
+    const auto least = _mm256_adds_epu8(state.supplied, left.least);
+    const auto most = _mm256_adds_epu8(state.supplied, left.most);
+
+    // the right number of letters is used
+    const auto isUsed = getAtLeast(least, 1), canBeUsed = getAtLeast(most, 1);
+    for (size_t k = 0; k < endings.size(); k++) {
+        if (std::popcount(isUsed & endings[k].mask) > state.usedCounts[k]) { return false; }
+        if (std::popcount(canBeUsed & endings[k].mask) < state.usedCounts[k]) { return false; }
+    }
+
+    // from now on there won't be any numerals above the highest one
+    const auto above = getAtLeast(least, highest);
     if (std::popcount(above) > state.chosenCount) { return false; }
 
-    for (int i = 0; i <= last; i++) {
+    const auto& chosen = state.chosen;
+    for (int i = 0; i < state.chosenCount; i++) {
         // not more letters with a higher count than there are higher numerals
         const bool isFirst = i == 0 || chosen[i] != chosen[i - 1];
         if (isFirst && std::popcount(getAtLeast(least, chosen[i])) > i) { return false; }
 
         // and enough letters that can get as far as this one
-        const bool isLast = i == last || chosen[i] != chosen[i + 1];
+        const bool isLast = i == state.chosenCount - 1 || chosen[i] != chosen[i + 1];
         if (isLast && std::popcount(getAtLeast(most, chosen[i] - 1)) <= i) { return false; }
     }
 
-    // letters that end up above the last one have to end up at one of the others
+    // letters that end up above the highest one have to end up at one of those that are chosen already
     if (above) {
         alignas(32) uint8_t from[32], to[32];
         _mm256_store_si256(reinterpret_cast<Vec*>(from), least);
@@ -287,53 +368,18 @@ bool canTurnOutRight (const State& state, int entryCount, Vec least, Vec most) {
 
         for (auto rest = above; rest; rest &= rest - 1) {
             const int j = std::countr_zero(rest);
-            if (std::none_of(chosen, chosen + last + 1, [&] (int numeral) { return from[j] < numeral && numeral <= to[j] + 1; })) { return false; }
+            if (std::none_of(chosen, chosen + state.chosenCount, [&] (int numeral) { return from[j] < numeral && numeral <= to[j] + 1; })) { return false; }
         }
     }
 
     return true;
 }
 
-// Chooses one more numeral, not higher than the last one. There are no solutions if `sizes` is 0 afterwards.
-State choose (const State& state, int numeral) {
-    State next = state;
-    next.supplied = _mm256_adds_epu8(state.supplied, supplyOf(numeral));
-    next.balance -= balances[numeral];
-    next.chosen[next.chosenCount++] = numeral;
-    next.sizes = 0;
-    if (next.balance < balanceMin || next.balance > balanceMax) { return next; }
-
-    const auto* left = getSupplies(numeral, next.balance);
-    for (auto sizes = state.sizes >> 1; sizes; sizes &= sizes - 1) {
-        const int size = std::countr_zero(sizes);
-        if (!isPossible(left[size])) { continue; }
-
-        const auto least = _mm256_adds_epu8(next.supplied, left[size].least);
-        const auto most = _mm256_adds_epu8(next.supplied, left[size].most);
-        if (canTurnOutRight(next, next.chosenCount + size, least, most)) { next.sizes |= uint32_t { 1 } << size; }
-    }
-
-    return next;
-}
-
-// Fillers are letters that don't appear anywhere else, so all that matters for the search is how many there are
-State getStart (int fillerCount) {
-    State start {};
-    start.fillerCount = fillerCount;
-    start.supplied = _mm256_load_si256(reinterpret_cast<const Vec*>(supplyOfRest));
-    for (int i = 0; i < fillerCount; i++) { start.supplied = _mm256_adds_epu8(start.supplied, supplyOf(1)); }
-    start.balance = restLength - fillerCount * balances[1];
-
-    const int sizeMax = std::min(letterCount(), letterCount() + moreCount() - fillerCount);
-    for (int size = 0; size <= sizeMax; size++) { start.sizes |= uint32_t { 1 } << size; }
-
-    return start;
-}
-
-// All numerals are chosen: do the letters appear that many times? Every selection of fillers is a solution. `moreLetters`
-// can be a lot of letters, so for them only the first selection is written, not the ones with other letters instead.
+// All numerals are chosen: do the letters appear that many times? Every selection of fillers is a solution, since those
+// letters don't appear anywhere else. `moreLetters` can be a lot of letters, so for them only the first selection is
+// written, not the ones with other letters instead.
 void finish (const State& state) {
-    if (state.balance != 0 || state.chosenCount + state.fillerCount == 0) { return; }
+    if (state.chosenCount + state.fillerCount == 0) { return; }
 
     alignas(32) uint8_t supplied[32];
     _mm256_store_si256(reinterpret_cast<Vec*>(supplied), state.supplied);
@@ -357,25 +403,55 @@ void finish (const State& state) {
     }
 }
 
-// Calls callback(state) instead of going on once `depth` numerals are chosen
+// Chooses the remaining numerals; calls callback(state) instead of going on once there are `depth` of them
 template<typename T>
 void search (const State& state, int depth, const T& callback) {
+    if (state.left == 0) { return finish(state); }
     if (state.chosenCount == depth) { return callback(state); }
-
-    if (state.sizes & 1) { finish(state); }
 
     const int highest = state.chosenCount > 0 ? state.chosen[state.chosenCount - 1] : numeralMax();
     for (int numeral = highest; numeral >= 2; numeral--) {
-        const State next = choose(state, numeral);
-        if (next.sizes) { search(next, depth, callback); }
+        State next = state;
+        next.supplied = _mm256_adds_epu8(state.supplied, supplyOf(numeral));
+        next.balance -= balances[numeral];
+        next.left--;
+        next.chosen[next.chosenCount++] = numeral;
+        if (isPromising(next, numeral)) { search(next, depth, callback); }
+    }
+}
+
+// Chooses how many letters with each ending are used, from `index` on, and calls callback(state) for all that could work
+template<typename T>
+void chooseUsed (State state, size_t index, const T& callback) {
+    if (index == endings.size()) {
+        const int unusedCount = letterCount() - state.left;
+        if (state.fillerCount <= unusedCount + moreCount() && isPromising(state, numeralMax())) { callback(state); }
+        return;
+    }
+
+    for (int count = 0; count <= endings[index].letterCount(); count++) {
+        state.usedCounts[index] = count;
+        chooseUsed(state, index + 1, callback);
+        state.supplied = _mm256_adds_epu8(state.supplied, endings[index].supply);
+        state.balance += endings[index].length;
+        state.left++;
     }
 }
 
 void run () {
-    // the first few numerals are chosen by a single thread, what is left to do after that is handed out to all of them
+    // the start and the first few numerals are chosen by a single thread, what is left to do after that is handed out to
+    // all of them
     std::vector<State> tasks;
     for (int fillerCount = 0; fillerCount <= letterCount() + moreCount(); fillerCount++) {
-        search(getStart(fillerCount), 3, [&] (const State& state) { tasks.push_back(state); });
+        State start {};
+        start.fillerCount = fillerCount;
+        start.supplied = _mm256_load_si256(reinterpret_cast<const Vec*>(supplyOfRest));
+        for (int i = 0; i < fillerCount; i++) { start.supplied = _mm256_adds_epu8(start.supplied, supplyOf(1)); }
+        start.balance = restLength - fillerCount * balances[1];
+
+        chooseUsed(start, 0, [&] (const State& state) {
+            search(state, 3, [&] (const State& next) { tasks.push_back(next); });
+        });
     }
 
     std::atomic<size_t> taskIndex { 0 };

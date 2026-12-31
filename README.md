@@ -141,8 +141,8 @@ The languages from above can be searched as well:
 ./by-numeral/search.out <(node by-numeral/list.js romanian)
 ```
 
-Instead of choosing a count for one letter after another, it chooses which numerals are used: first how many entries like
-"one x" there are, then the others from the highest one down. Which letter gets which numeral follows from that: once all numerals are chosen the letters in them can be counted, and
+Instead of choosing a count for one letter after another, it chooses how many entries there are, how many of them are like
+"one x", and then the numerals of the others, from the highest one down. Which letter gets which numeral follows from that: once all numerals are chosen the letters in them can be counted, and
 the counts have to be exactly the chosen numerals. A small table, made in a few milliseconds, tells how many of
 each letter the numerals that are still to be chosen can supply, so most dead ends are noticed early.
 
@@ -150,14 +150,14 @@ each letter the numerals that are still to be chosen can supply, so most dead en
 |-----------|----------------------:|-----------:|
 | Danish    |                  0.04 |       0.02 |
 | English   |                  0.05 |       0.01 |
-| Esperanto |                  0.03 |       0.01 |
+| Esperanto |                  0.03 |      0.005 |
 | French    |                   0.3 |       0.03 |
-| German    |                    11 |       0.05 |
-| Italian   |                  0.02 |      0.003 |
-| Latin     |                   2.5 |       0.05 |
-| Romanian  |                   0.2 |       0.07 |
+| German    |                    11 |       0.06 |
+| Italian   |                  0.02 |      0.004 |
+| Latin     |                   2.5 |       0.04 |
+| Romanian  |                   0.2 |       0.08 |
 | Russian   |                    16 |        0.1 |
-| Spanish   |                   0.9 |        0.9 |
+| Spanish   |                   0.9 |        0.6 |
 | Turkish   |                   1.3 |       0.03 |
 
 These are seconds, on the same CPU and with 16 threads. It can only find counts that are in the file.
@@ -174,17 +174,31 @@ The second one also uses letters that are neither in the numerals nor in the res
 
 | sentence, with the whole alphabet | with tables | by numeral |
 |-----------------------------------|------------:|-----------:|
-| Danish: Denne sætning indeholder  |          11 |        0.5 |
-| English: This pangram contains    |         0.4 |          1 |
-| French: Cette phrase contient     |         2.2 |        0.3 |
-| Italian: Questa frase contiene    |         0.1 |       0.05 |
-| Romanian: Fraza aceasta include   |         3.7 |         39 |
+| Danish: Denne sætning indeholder  |          10 |        0.2 |
+| English: This pangram contains    |         0.4 |        1.3 |
+| French: Cette phrase contient     |         2.1 |        0.1 |
+| Italian: Questa frase contiene    |         0.1 |       0.04 |
+| Romanian: Fraza aceasta include   |         3.7 |         38 |
+
+In some languages the ending depends on the letter that is counted, like "två i:n" but "två f" in Swedish. Then the
+endings go in the file as well, with the letters that have them:
+
+```
+ett @
+två @
+tre @
+@:n = abcdeghijkopqtuvwyzåäö
+```
+
+As soon as it is chosen how many letters of each ending are used, all the endings together are known, so for the rest of
+the search they are the same as the text around the list. The numerals of Finnish and Swedish can be searched like those
+of the other languages, `node by-numeral/list.js finnish` prints them.
 
 ### Finnish and Swedish
 
 In these languages the ending depends on the letter that is counted: it is "två i:n" but "två f" in Swedish, and
-"kaksi a:ta" but "kaksi n:ää" in Finnish. They have a complete search of their own, so that it doesn't slow down the
-other languages:
+"kaksi a:ta" but "kaksi n:ää" in Finnish. Besides the search from above they have a complete search of their own, so that
+it doesn't slow down the other languages:
 
 ```
 node endings/build.js swedish && ./endings/search.out
@@ -192,10 +206,10 @@ node endings/build.js swedish && ./endings/search.out
 
 It works like the first complete search but it only finds reflexicons, not whole sentences.
 
-| language | reflexicons | without fillers | seconds |
-|----------|------------:|----------------:|--------:|
-| Finnish  |           2 |               1 |     330 |
-| Swedish  |          73 |               1 |     0.4 |
+| language | reflexicons | without fillers | seconds | by numeral |
+|----------|------------:|----------------:|--------:|-----------:|
+| Finnish  |           2 |               1 |     330 |          9 |
+| Swedish  |          73 |               1 |     0.4 |       0.02 |
 
 The Swedish one without fillers is the one that was already known, see below; now it is certain that it is the only one.
 
