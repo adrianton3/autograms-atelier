@@ -22,13 +22,19 @@ const sliders = {
         margin: ['Margin, mm', 0, 100, 1], thick: ['Trunk width', .3, 2, .01], thin: ['Thinnest twig, mm', .05, .6, .01],
         contrast: ['Wood contrast', 0, 2, .05],
         leaves: ['Leaves', 0, 60000, 500], leafSize: ['Leaf size', .2, 3, .05], reach: ['Leaves far out', .2, 2.5, .05],
-        dots: ['Reflexicon dots', 0, 3, .05], ways: ['Ways to them', 0, 3, .05], fillers: ['Those with fillers', 0, 1, 1],
+        dots: ['Reflexicon dots', 0, 3, .05], ways: ['Ways to them', 0, 3, .05],
     },
     tint: {
         hue: ['Hue', -180, 180, 1], strength: ['Strength', 0, 2, .01], light: ['Lightness', -.3, .3, .01],
         rising: ['Leaves: by height', 0, 1, .05],
     },
     letters: { letterSize: ['Size', 0, 2, .05] },
+}
+
+// on or off
+const switches = {
+    fillers: 'Reflexicons with fillers', firstLetter: 'Letter of the first fork, on the trunk',
+    numbers: 'How often it is used, at the next forks', secondLetter: 'Letter of the next forks, on a dotted line',
 }
 
 const colours = {
@@ -63,7 +69,8 @@ const toTheme = (name) => Object.fromEntries(Object.keys(colours).map((key, inde
 
 const common = {
     size: Object.keys(sizes)[0], direction: 'portrait', font: Object.keys(fonts)[0],
-    margin: 38, thick: .85, thin: .12, contrast: .9, leaves: 24000, leafSize: 1, reach: 1, dots: 1, ways: 1, fillers: 1,
+    margin: 38, thick: .85, thin: .12, contrast: .9, leaves: 24000, leafSize: 1, reach: 1, dots: 1, ways: 1,
+    fillers: true, firstLetter: false, numbers: false, secondLetter: false,
     ...toTheme('Summer'), hue: 0, strength: 1, light: 0, rising: 0, letterSize: 1,
 }
 
@@ -196,6 +203,52 @@ function layText (own, all, paper) {
     return { texts, top: lines.length ? y - 13 * unit : y }
 }
 
+// A letter with the middle of what is visible of it at (x, y). Not every letter stands on the line or is as high as the others
+function layLetter (text, font, size, x, y) {
+    measuring.font = `100px ${font}`
+    measuring.textAlign = 'center'
+    const { actualBoundingBoxLeft: left, actualBoundingBoxRight: right, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down }
+        = measuring.measureText(text)
+    return {
+        text, font, size, x: x + (left - right) / 200 * size, y: y + (up - down) / 200 * size,
+        width: (left + right) / 100 * size, height: (up + down) / 100 * size,
+    }
+}
+
+// The first letter is carved into the trunk, as large as it can be there. Right below the fork, or a bit lower if that is too narrow for it.
+// If it still can't be read, it goes next to the trunk. (trunk.x, trunk.y) is the fork
+function layFirstLetter (text, font, trunk, unit) {
+    const { width, height } = layLetter(text, font, 1, 0, 0)
+    let size, top
+    for (let share = .06; share < .25; share += .02) {
+        top = trunk.y + trunk.height * share
+        const trunkWidth = trunk.width * (.68 + .67 * share) // where the letter starts, it gets wider further down
+        size = Math.min(trunkWidth * .92 / width, trunk.width / height, trunk.height * (.92 - share) / height)
+        if (size > 14 * unit) { break }
+    }
+    return size > 8 * unit ? { ...layLetter(text, font, size, trunk.x, top + height * size / 2), isCarved: true }
+        : layLetter(text, font, 15 * unit, trunk.x - trunk.width * .6 - 7 * unit, trunk.y + height * 15 * unit / 2)
+}
+
+// A smooth line through all points, given as many points close to each other. It bends less where two of them are close together, so that it
+// makes no loops there (this is known as a centripetal Catmull-Rom spline)
+function smooth (points) {
+    const line = []
+    const between = (a, b, from, to, at) => a.map((value, axis) => value + (b[axis] - value) * (at - from) / (to - from))
+    const mirror = (a, b) => [2 * a[0] - b[0], 2 * a[1] - b[1]]
+    for (let index = 0; index + 1 < points.length; index++) {
+        const b = points[index], c = points[index + 1]
+        const a = points[index - 1] ?? mirror(b, c), d = points[index + 2] ?? mirror(c, b)
+        const step = (from, to) => Math.sqrt(Math.hypot(to[0] - from[0], to[1] - from[1])) + 1e-6
+        const tb = step(a, b), tc = tb + step(b, c), td = tc + step(c, d)
+        for (let t = tb; t < tc; t += (tc - tb) / 40) {
+            const ab = between(a, b, 0, tb, t), bc = between(b, c, tb, tc, t), cd = between(c, d, tc, td, t)
+            line.push(between(between(ab, bc, 0, tc, t), between(bc, cd, tb, td, t), tb, tc, t))
+        }
+    }
+    return [...line, points.at(-1)]
+}
+
 // Where the tree may be
 function getPlace (own, all) {
     const paper = getPaper(all)
@@ -230,12 +283,22 @@ function describePoster (tree, own, all) {
     const thickMax = .2 * all.thick * scale
     const getWidth = (node) => Math.max(thin, thickMax * Math.sqrt(node.size / tree.root.size))
 
-    const addBranch = (layer, node, colour, from, to) => {
+    // From (x0, y0) to (x1, y1), bent towards (cx, cy)
+    const getCurve = (node) => {
         const x0 = toX(node.x0), y0 = toY(node.y0), x1 = toX(node.x), y1 = toY(node.y)
         // starts in the same direction as the one it grows out of, so that there is no kink
         const angle = node.parent ? node.parent.angle : 0
         const bend = Math.hypot(x1 - x0, y1 - y0) * .45
-        const cx = x0 + Math.sin(angle) * bend, cy = y0 - Math.cos(angle) * bend
+        return { x0, y0, cx: x0 + Math.sin(angle) * bend, cy: y0 - Math.cos(angle) * bend, x1, y1 }
+    }
+    const getBranchPoint = (node, share) => {
+        const { x0, y0, cx, cy, x1, y1 } = getCurve(node)
+        const at = (from, over, to) => (1 - share) ** 2 * from + 2 * share * (1 - share) * over + share ** 2 * to
+        return [at(x0, cx, x1), at(y0, cy, y1)]
+    }
+
+    const addBranch = (layer, node, colour, from, to) => {
+        const { x0, y0, cx, cy, x1, y1 } = getCurve(node)
 
         if (from < .8) {
             const width = Math.max(.01, Math.round((from + to) * 25) / 50)
@@ -288,6 +351,11 @@ function describePoster (tree, own, all) {
             `M${end}Q${round(px - dy * 1.1)} ${round(py + dx * 1.1)} ${tip}Q${round(px + dy * 1.1)} ${round(py - dx * 1.1)} ${end}Z`)
     }
 
+    const addDot = (layer, x, y, colour, size) => {
+        const left = round(x - size), right = round(x + size), r = round(size), middle = round(y)
+        add(layer, colour, 0, 1, `M${left} ${middle}A${r} ${r} 0 1 1 ${right} ${middle}A${r} ${r} 0 1 1 ${left} ${middle}Z`)
+    }
+
     // the ways to the reflexicons. The ones without fillers come last, so that they are never hidden behind the others
     const addWinners = (layer, winners, colour) => {
         const ends = winners.filter((node) => !node.kids.some((kid) => kid.sols > 0))
@@ -298,20 +366,68 @@ function describePoster (tree, own, all) {
                 addBranch(`${layer} ways`, node, colour, Math.min(width, .79), Math.min(width, .79))
             })
         }
-        const addDot = (name, { x, y }, colour, size) => {
-            const left = round(toX(x) - size), right = round(toX(x) + size), r = round(size), middle = round(toY(y))
-            add(`${layer} ${name}`, colour, 0, 1, `M${left} ${middle}A${r} ${r} 0 1 1 ${right} ${middle}A${r} ${r} 0 1 1 ${left} ${middle}Z`)
-        }
         if (radius > 0) {
-            ends.forEach((node) => { addDot('rings', node, all.paper, radius * 1.3) })
-            ends.forEach((node) => { addDot('dots', node, colour, radius) })
+            ends.forEach(({ x, y }) => { addDot(`${layer} rings`, toX(x), toY(y), all.paper, radius * 1.3) })
+            ends.forEach(({ x, y }) => { addDot(`${layer} dots`, toX(x), toY(y), colour, radius) })
         }
     }
     const winners = tree.list.filter((node) => node.sols > 0 && node.depth > 0)
     if (all.fillers) { addWinners('fruit', winners.filter((node) => node.pure === 0), colour.fruit) }
     addWinners('pure', winners.filter((node) => node.pure > 0), colour.pure)
 
-    return { ...place, scale, parts: [...parts.values()].map((part) => ({ ...part, outline: part.outline.join('') })) }
+    // The branches that grow out of the trunk differ in how often the first letter is used, those that grow out of them in the second one
+    const [firstLetter, secondLetter] = tree.data.order
+    const [letterFont, numberFont] = getFonts(all.font)
+    const letters = []
+    const first = layFirstLetter(firstLetter, letterFont, { x: toX(0), y: toY(0), width: tree.root.width, height: shape.trunk * scale }, unit)
+    if (all.firstLetter) { letters.push(first.isCarved ? { ...first, colour: all.paper } : first) }
+    if (all.secondLetter) {
+        const nodes = [...tree.root.kids].sort((a, b) => a.angle - b.angle)
+        // the line goes around the first fork, and on for some millimeters at the end where the letter is
+        const getEnd = (node, side) => (distance) => {
+            const length = Math.hypot(node.x, node.y), angle = node.angle + side * distance * unit / (length * scale)
+            return [toX(Math.sin(angle) * length), toY(-Math.cos(angle) * length)]
+        }
+        const ends = [getEnd(nodes.at(-1), 1), getEnd(nodes[0], -1)].map((getPoint) => {
+            const [x, y] = getPoint(22)
+            const isClose = (point) => Math.hypot(toX(point.x) - x, toY(point.y) - y) < 12 * unit
+            const isOutside = x < place.left || x > place.left + place.width
+            return { getPoint, crowd: isOutside ? Infinity : [...tree.list, ...leaves].filter(isClose).length }
+        })
+        const isRight = ends[0].crowd <= ends[1].crowd
+        const { getPoint } = ends[isRight ? 0 : 1]
+        const points = nodes.map((node) => [toX(node.x), toY(node.y)])
+        if (!isRight) { points.reverse() }
+
+        const dots = []
+        let left = 0, before = points[0]
+        for (const point of smooth([...points, getPoint(7), getPoint(14)])) {
+            left -= Math.hypot(point[0] - before[0], point[1] - before[1])
+            if (left <= 0) { dots.push(point); left += 2.2 * unit }
+            before = point
+        }
+        // with some of the paper's colour around them, for the dark branches
+        dots.forEach(([x, y]) => { addDot('line rings', x, y, all.paper, .8 * unit) })
+        dots.forEach(([x, y]) => { addDot('line', x, y, all.ink, .48 * unit) })
+        letters.push(layLetter(secondLetter, letterFont, Math.min(14 * unit, first.size * .8), ...getPoint(22)))
+    }
+    if (all.numbers) {
+        // each on its own branch: at the end of it, or closer to the trunk if another one is there already. Without any room it is left out
+        const radius = 3.5 * unit
+        const taken = []
+        for (const node of [...tree.root.kids].sort((a, b) => b.size - a.size)) {
+            for (let share = 1; share > .35; share -= .02) {
+                const [x, y] = getBranchPoint(node, share)
+                if (taken.some((other) => Math.hypot(other.x - x, other.y - y) < 1.9 * radius)) { continue }
+                taken.push({ x, y })
+                addDot('numbers', x, y, all.paper, radius)
+                letters.push(layLetter(String(node.count), numberFont, 4.8 * unit, x, y))
+                break
+            }
+        }
+    }
+
+    return { ...place, texts: [...place.texts, ...letters], scale, parts: [...parts.values()].map((part) => ({ ...part, outline: part.outline.join('') })) }
 }
 
 function paint (canvas, poster, all, pixelsPerMillimeter) {
@@ -338,9 +454,9 @@ function paint (canvas, poster, all, pixelsPerMillimeter) {
     }
 
     context.globalAlpha = 1
-    context.fillStyle = all.ink
     context.textAlign = 'center'
-    for (const { text, font, size, x, y } of texts) {
+    for (const { text, font, size, x, y, colour = all.ink } of texts) {
+        context.fillStyle = colour
         context.font = `${size}px ${font}`
         context.fillText(text, x, y)
     }
@@ -353,8 +469,8 @@ function toSvg (poster, all) {
         const look = width > 0 ? `fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round"` : `fill="${colour}"`
         return `<path ${look}${alpha < 1 ? ` opacity="${alpha}"` : ''} d="${outline}"/>`
     })
-    const lines = texts.map(({ text, font, size, x, y }) => {
-        const look = `font-family="${font}" font-size="${round(size)}" fill="${all.ink}" text-anchor="middle"`
+    const lines = texts.map(({ text, font, size, x, y, colour = all.ink }) => {
+        const look = `font-family="${font}" font-size="${round(size)}" fill="${colour}" text-anchor="middle"`
         return `<text x="${round(x)}" y="${round(y)}" ${look}>${escape(text)}</text>`
     })
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${paper.width}mm" height="${paper.height}mm" viewBox="0 0 ${paper.width} ${paper.height}">
@@ -442,6 +558,7 @@ function showValues () {
             byId(name).nextElementSibling.textContent = Math.round(value * 100) / 100
         }
     }
+    for (const name in switches) { byId(name).checked = store.all[name] }
     for (const name in colours) { byId(`colour-${name}`).value = store.all[name] }
     for (const name of ['size', 'font']) { byId(name).value = store.all[name] }
     document.querySelectorAll('[data-direction]').forEach((button) => {
@@ -508,6 +625,14 @@ function addSliders (group) {
 }
 
 Object.keys(sliders).forEach(addSliders)
+
+for (const [name, label] of Object.entries(switches)) {
+    const row = document.createElement('label')
+    const input = Object.assign(document.createElement('input'), { type: 'checkbox', id: name })
+    input.addEventListener('change', () => { store.all[name] = input.checked; change() })
+    row.append(input, label)
+    byId('switches').append(row)
+}
 
 for (const [name, label] of Object.entries(colours)) {
     const row = document.createElement('label')

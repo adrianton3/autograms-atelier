@@ -22,6 +22,8 @@ button.main:hover { background: #235632; }
 .slider { display: grid; grid-template-columns: 122px 1fr 42px; gap: 8px; align-items: center; margin: 3px 0; }
 .slider input { width: 100%; margin: 0; accent-color: #2b6a3d; }
 .slider output { text-align: right; color: #666; font-variant-numeric: tabular-nums; }
+#switches label { display: flex; align-items: center; gap: 7px; margin: 5px 0; }
+#switches input { margin: 0; accent-color: #2b6a3d; }
 #direction { display: flex; }
 #direction button { padding: 2px 6px; display: flex; }
 #direction button:first-child { border-radius: 4px 0 0 4px; }
@@ -80,6 +82,7 @@ button.main:hover { background: #235632; }
 
     <h2>Drawing</h2>
     <div id="drawing"></div>
+    <div id="switches"></div>
 
     <h2>Colours</h2>
     <div class="row" id="themes"></div>
