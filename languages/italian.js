@@ -1,6 +1,8 @@
 (() => {
 	'use strict'
 
+	// 'é' counts as 'e'. This is why the accent is written separately, as \u0301: it shows up on the vowel before it but it
+	// is not counted.
 	const italian = {
 		alphabet: 'abcdefghilmnopqrstuvz',
 		intros: [
@@ -39,7 +41,7 @@
 			'venti @',
 			'ventuno @',
 			'ventidue @',
-			'ventitre @',
+			'ventitre\u0301 @',
 			'ventiquattro @',
 			'venticinque @',
 			'ventisei @',
@@ -49,7 +51,7 @@
 			'trenta @',
 			'trentuno @',
 			'trentadue @',
-			'trentatre @',
+			'trentatre\u0301 @',
 			'trentaquattro @',
 			'trentacinque @',
 			'trentasei @',
