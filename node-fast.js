@@ -22,6 +22,7 @@ const tunings = {
     latin: { order: 'asxqpdvrgcmntieuo', lookedUp: 7 },
     romanian: { order: 'ătușircepzaosnd', lookedUp: 6 },
     russian: { order: 'енкдавоьтцчыиспшямр', lookedUp: 10, provenUntil: 5 },
+    slovenian: { order: 'odšpmrvjnetasi', lookedUp: 4 },
     spanish: { order: 'hqaslyetzvnuodric', lookedUp: 5 },
     turkish: { order: 'mkbıüölçeurdyaştzosni', lookedUp: 10 },
 }

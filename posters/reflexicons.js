@@ -50,6 +50,11 @@ const reflexicons = {
         "шесть е, шесть с, шесть т, шесть ш, шесть ь",
         "пять п, пять т, пять ь, пять я"
     ],
+    "Slovenian": [
+        "pet a-jev, sedem d-jev, enaintrideset e-jev, devet i-jev, sedemnajst j-jev, štiri m-je, sedem n-jev, en o, tri p-je, šest r-jev, devet s-jev, štiri š-je, petnajst t-jev, trinajst v-jev",
+        "sedem a-jev, devet d-jev, enaintrideset e-jev, sedem i-jev, sedemnajst j-jev, pet m-jev, sedem n-jev, en o, tri p-je, pet r-jev, deset s-jev, dva š-ja, trinajst t-jev, štirinajst v-jev",
+        "pet a-jev, šest d-jev, enaintrideset e-jev, sedem i-jev, sedemnajst j-jev, štiri m-je, sedem n-jev, en o, pet p-jev, pet r-jev, devet s-jev, tri š-je, petnajst t-jev, trinajst v-jev"
+    ],
     "Spanish": [
         "diecinueve letras a, diez letras c, diez letras d, treinta y ocho letras e, dos letras h, veinte letras i, diecisiete letras l, diez letras n, nueve letras o, diecinueve letras r, veintidós letras s, veinticinco letras t, cinco letras u, siete letras v, dos letras y, cuatro letras z"
     ],

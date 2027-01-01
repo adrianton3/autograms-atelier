@@ -95,7 +95,8 @@ async function loadTrees () {
 
 const ownNames = {
     Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Finnish: 'Suomi', French: 'Français', German: 'Deutsch',
-    Italian: 'Italiano', Latin: 'Latina', Romanian: 'Română', Russian: 'Русский', Spanish: 'Español', Swedish: 'Svenska', Turkish: 'Türkçe',
+    Italian: 'Italiano', Latin: 'Latina', Romanian: 'Română', Russian: 'Русский', Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska',
+    Turkish: 'Türkçe',
 }
 
 // As a sentence. In Turkish the capital i has a dot as well
@@ -107,8 +108,8 @@ const toSentence = (name, index) => {
 // Pure ones have no fillers ("one x")
 function describeResult ({ total, sols, pure }) {
     const number = (value) => value === 1 ? 'one' : value.toLocaleString('en')
-    const found = sols === 1 ? 'one reflexicon, a pure one'
-        : `${number(sols)} reflexicons, ${pure === sols ? 'all of them' : `${number(pure)} of them`} pure`
+    const share = pure === 0 ? 'none of them' : pure === sols ? 'all of them' : `${number(pure)} of them`
+    const found = sols === 1 ? `one reflexicon, ${pure ? 'a pure one' : 'with fillers'}` : `${number(sols)} reflexicons, ${share} pure`
     return `${total.toLocaleString('en')} steps, ${found}`
 }
 
