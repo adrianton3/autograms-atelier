@@ -1,5 +1,9 @@
 // Made by make-reflexicons.js, the longest ones first
 const reflexicons = {
+    "Czech": [
+        "dvě a, dvě á, dvě c, dvanáct d, šest e, deset ě, tři i, dvě m, dvě n, dvě o, dvě p, tři ř, pět s, dvě š, osm t, deset v",
+        "tři č, pět d, pět e, čtyři ě, sedm i, tři m, tři p, sedm ř, čtyři s, deset t, dvě v, tři y"
+    ],
     "Danish": [
         "femogtyve e'er, fem f'er, to g'er, fire i'er, to k'er, tre m'er, fire n'er, seks o'er, nitten r'er, tre s'er, tretten t'er, to v'er, to y'er",
         "tyve e'er, to f'er, to k'er, to m'er, tre n'er, seks o'er, femten r'er, tre s'er, tretten t'er, to v'er, to y'er",

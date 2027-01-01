@@ -15,6 +15,7 @@ const { prepare } = require('./src/runner/common')
 // others. That takes time as well, so it only pays off for the largest searches.
 // The orders were found with tools/tune.js; all of this only affects the speed, all solutions are found regardless.
 const tunings = {
+    czech: { order: 'vsjřpreěnitčošycámad', lookedUp: 9, provenUntil: 5 },
     english: { order: 'xohvysrwgenftuli', lookedUp: 5 },
     french: { order: 'cfhpvoadeuisrqngzxt', lookedUp: 7 },
     german: { order: 'rgfnzßesiwdulhctübavö', lookedUp: 10, provenUntil: 5 },
