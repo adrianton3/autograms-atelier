@@ -22,6 +22,9 @@ const reflexicons = {
     "Esperanto": [
         "du a-oj, ok d-oj, sep e-oj, du i-oj, dek kvar j-oj, ses k-oj, dek ses o-oj, du p-oj, tri r-oj, ok s-oj, du t-oj, ses u-oj, du v-oj"
     ],
+    "Estonian": [
+        "neli a-d, üksteist d-d, neliteist e-d, kaks h-d, üheksateist i-d, kümme k-d, seitse l-i, viis m-i, viis n-i, kolm o-d, neliteist s-i, kaksteist t-d, kolm v-d, neli ü-d"
+    ],
     "Finnish": [
         "seitsemäntoista a:ta, kuusi d:tä, yhdeksäntoista e:tä, kuusi h:ta, kahdeksantoista i:tä, kolme j:tä, kaksikymmentäviisi k:ta, kuusi l:ää, neljätoista m:ää, neljätoista n:ää, yhdeksän o:ta, kaksikymmentäkolme s:ää, kolmekymmentä t:tä, seitsemän u:ta, kaksi v:tä, yhdeksän y:tä, kaksikymmentäyhdeksän ä:tä"
     ],
@@ -43,6 +46,11 @@ const reflexicons = {
         "quattuor a, sex c, quattuor d, quindecim e, quinque i, sex m, tres n, octo o, tres p, septem q, septem r, octo s, quattuordecim t, decem u, tres x",
         "quinque a, octo c, octo d, duodecim e, septem i, quinque m, quinque n, undecim o, duae p, octo q, duae r, duae s, octo t, quattuordecim u",
         "novem e, quinque i, quinque m, novem n, quinque o, novem q, novem u, quinque v"
+    ],
+    "Lithuanian": [
+        "septynios a, penkios d, keturiolika e, dvidešimt dvi i, šešios y, vienuolika k, šešios l, trys m, šešios n, keturiolika o, keturios p, aštuonios r, trylika s, dešimt š, trylika t, septynios u, keturios v",
+        "septynios a, aštuonios d, penkiolika e, dvidešimt keturios i, penkios y, vienuolika k, šešios l, dvi m, vienuolika n, šešiolika o, šešios p, dvi r, dvylika s, devynios š, penkios t, penkios u, devynios v",
+        "devynios d, devynios e, devynios i, devynios y, devynios n, devynios o, devynios s, devynios v"
     ],
     "Romanian": [
         "trei a-uri, nouă ă-uri, douăsprezece c-uri, douăsprezece d-uri, douăzeci și trei de e-uri, treizeci și unu de i-uri, cinci n-uri, douăsprezece o-uri, opt p-uri, douăzeci și două de r-uri, cinci s-uri, șapte ș-uri, opt t-uri, douăzeci și șase de u-uri, opt z-uri"

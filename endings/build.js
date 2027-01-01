@@ -3,7 +3,7 @@
 // Finds all reflexicons in languages where the ending depends on the letter. The other ones are in ../languages,
 // use ../node-fast.js for them.
 //
-// Usage: node endings/build.js [dutch | finnish | swedish] && ./endings/search.out
+// Usage: node endings/build.js [dutch | estonian | finnish | swedish] && ./endings/search.out
 
 const { execFileSync } = require('child_process')
 const fs = require('fs')
@@ -13,6 +13,7 @@ const os = require('os')
 // Same as in ../node-fast.js; these only affect the speed, all solutions are found regardless
 const tunings = {
     dutch: { order: 'lisgetnchvjzadfwr', lookedUp: 8, provenUntil: 4 },
+    estonian: { order: 'sdtlukmiaüonevh', lookedUp: 6, provenUntil: 4 },
     finnish: { order: 'äkitasemnlyoujdhv', lookedUp: 7, provenUntil: 5 },
     swedish: { order: 'tanervåfyouxjsilmg', lookedUp: 6, provenUntil: 4 },
 }

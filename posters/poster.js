@@ -94,9 +94,9 @@ async function loadTrees () {
 }
 
 const ownNames = {
-    Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Finnish: 'Suomi', French: 'Français',
-    German: 'Deutsch', Italian: 'Italiano', Latin: 'Latina', Romanian: 'Română', Russian: 'Русский', Slovenian: 'Slovenščina', Spanish: 'Español',
-    Swedish: 'Svenska', Turkish: 'Türkçe',
+    Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Estonian: 'Eesti', Finnish: 'Suomi',
+    French: 'Français', German: 'Deutsch', Italian: 'Italiano', Latin: 'Latina', Lithuanian: 'Lietuvių', Romanian: 'Română', Russian: 'Русский',
+    Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska', Turkish: 'Türkçe',
 }
 
 // As a sentence. In Turkish the capital i has a dot as well
