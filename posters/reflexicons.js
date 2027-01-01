@@ -1,5 +1,6 @@
 // Made by make-reflexicons.js, the longest ones first
 const reflexicons = {
+    "Bulgarian": [],
     "Czech": [
         "dvě a, dvě á, dvě c, dvanáct d, šest e, deset ě, tři i, dvě m, dvě n, dvě o, dvě p, tři ř, pět s, dvě š, osm t, deset v",
         "tři č, pět d, pět e, čtyři ě, sedm i, tři m, tři p, sedm ř, čtyři s, deset t, dvě v, tři y"

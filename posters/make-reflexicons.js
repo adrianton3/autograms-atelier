@@ -3,7 +3,7 @@
 // Usage: npm run build && node posters/make-reflexicons.js
 //
 // Looks for the reflexicons without fillers in all languages and writes them to reflexicons.js, for the text under the trees.
-// A language that has none of those gets the ones with fillers.
+// A language that has none of those gets the ones with fillers, if there are any.
 
 const { execFileSync } = require('child_process')
 const fs = require('fs')
@@ -67,7 +67,7 @@ for (const { name, sols, pure } of JSON.parse(trees)) {
     reflexicons[name] = findReflexicons(name.toLowerCase())
     const expected = pure || sols
     if (reflexicons[name].length !== expected) { throw new Error(`${name}: found ${reflexicons[name].length}, but there are ${expected} in trees.html`) }
-    console.log(`${name}: ${expected}${pure ? '' : ' with fillers'}`)
+    console.log(`${name}: ${expected}${pure || !sols ? '' : ' with fillers'}`)
 }
 
 fs.writeFileSync(path.join(__dirname, 'reflexicons.js'),

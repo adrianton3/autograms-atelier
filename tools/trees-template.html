@@ -202,10 +202,11 @@ function formatNumber (value) {
     return Math.round(value).toLocaleString('en')
 }
 
-const formatReflexicons = (count) => `${count.toLocaleString('en')} reflexicon${count > 1 ? 's' : ''}`
+const formatReflexicons = (count) => `${count === 0 ? 'no' : count.toLocaleString('en')} reflexicon${count === 1 ? '' : 's'}`
 
 // The same, but also tells how many of them have fillers
 function describeReflexicons ({ sols, pure }) {
+    if (sols === 0) { return formatReflexicons(sols) }
     if (pure === 0) { return `${formatReflexicons(sols)} with fillers` }
     if (pure === sols) { return `${formatReflexicons(sols)} without fillers` }
     return `${formatReflexicons(sols)}, ${pure.toLocaleString('en')} without fillers`

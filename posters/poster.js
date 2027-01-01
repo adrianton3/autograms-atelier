@@ -94,9 +94,9 @@ async function loadTrees () {
 }
 
 const ownNames = {
-    Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Estonian: 'Eesti', Finnish: 'Suomi',
-    French: 'Français', German: 'Deutsch', Italian: 'Italiano', Latin: 'Latina', Lithuanian: 'Lietuvių', Romanian: 'Română', Russian: 'Русский',
-    Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska', Turkish: 'Türkçe',
+    Bulgarian: 'Български', Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Estonian: 'Eesti',
+    Finnish: 'Suomi', French: 'Français', German: 'Deutsch', Italian: 'Italiano', Latin: 'Latina', Lithuanian: 'Lietuvių', Romanian: 'Română',
+    Russian: 'Русский', Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska', Turkish: 'Türkçe',
 }
 
 // As a sentence. In Turkish the capital i has a dot as well
@@ -109,7 +109,7 @@ const toSentence = (name, index) => {
 function describeResult ({ total, sols, pure }) {
     const number = (value) => value === 1 ? 'one' : value.toLocaleString('en')
     const share = pure === 0 ? 'none of them' : pure === sols ? 'all of them' : `${number(pure)} of them`
-    const found = sols === 1 ? `one reflexicon, ${pure ? 'a pure one' : 'with fillers'}` : `${number(sols)} reflexicons, ${share} pure`
+    const found = sols === 0 ? 'no reflexicons' : sols === 1 ? `one reflexicon, ${pure ? 'a pure one' : 'with fillers'}` : `${number(sols)} reflexicons, ${share} pure`
     return `${total.toLocaleString('en')} steps, ${found}`
 }
 
@@ -117,7 +117,7 @@ function getOwn (name) {
     return store.own[name] ??= {
         shape: { ...originalShape, lone: .4 }, isFitted: false, title: ownNames[name],
         line: describeResult(trees[name]),
-        text: toSentence(name, 0),
+        text: reflexicons[name].length > 0 ? toSentence(name, 0) : '',
     }
 }
 
@@ -569,7 +569,8 @@ function showValues () {
     byId('language').value = store.language
 
     const choices = reflexicons[store.language].map((text, index) => new Option(`${index + 1}: ${text}`, index + 1))
-    byId('which').replaceChildren(new Option('Choose a reflexicon', 0), ...choices)
+    byId('which').replaceChildren(new Option(choices.length > 0 ? 'Choose a reflexicon' : 'There are no reflexicons', 0), ...choices)
+    byId('which').disabled = choices.length === 0
 }
 
 function change () {
