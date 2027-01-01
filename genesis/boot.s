@@ -18,7 +18,7 @@
     .word 0                             | checksum, not used
     .ascii "J               "
     .long 0, romEnd - 1, 0xFF0000, 0xFFFFFF
-    .ascii "RA"                         | battery backed RAM, only used by the benchmark
+    .ascii "RA"                         | battery backed RAM, for numerals and benchmarks
     .word 0xF820
     .long 0x200001, 0x203FFF
     .ascii "            "

@@ -252,11 +252,8 @@ The last one takes about 6 minutes.
 
 ### Sega Genesis version
 
-English pangrams can also be searched for on a Sega Genesis / Mega Drive, a console from 1988 with a 7.7 MHz processor:
-
-```
-genesis/build.sh && blastem genesis/build/autograms.bin
-```
+There are two cartridges for the Sega Genesis / Mega Drive, a console from 1988 with a 7.7 MHz processor and 64 KB of memory.
+That is in the same range as what Lee Sallows could use when he looked for the first pangrams in 1983.
 
 No Sega development kit is needed, only node, gcc and a gcc that compiles for the 68000 processor. On Ubuntu and its
 relatives the compilers and the emulator can be installed with:
@@ -267,12 +264,51 @@ sudo apt install gcc gcc-m68k-linux-gnu blastem
 
 This was built with version 13.3 of both compilers. It was only tried in the BlastEm emulator, not on a real console.
 
+#### Any numerals
+
+This cartridge gets no help from a PC. It runs the [ad hoc search](#ad-hoc-search), and everything that the search has to know
+about the numerals is worked out by the console itself, in its own memory:
+
+```
+genesis/ad-hoc/build.sh && blastem genesis/build/ad-hoc.bin
+```
+
+The numerals of ten languages are included: Danish, English, Esperanto, French, German, Italian, Latin, Romanian, Spanish and
+Turkish. They can be changed with the controller, or replaced with a list of your own, which is still there after the console was
+switched off. The text around the list can be changed as well, and letters that appear nowhere else can be added to make a
+pangram.
+
+It always goes through everything, so it finds all the solutions there are for the numerals in the list:
+
+| Search | Time | First solution |
+|---|---:|---:|
+| Italian reflexicons | 34 s | right away |
+| Danish reflexicons | 32 s | 2 s |
+| Esperanto reflexicons | 54 s | 16 s |
+| French reflexicons | 99 s | right away |
+| Turkish reflexicons | 2 min 50 s | right away |
+| English reflexicons | 3 min 9 s | 53 s |
+| German reflexicons | 16 min | 34 s |
+| "This pangram lists ... and one z" | 1 h 9 min | 11 min |
+| "This pangram contains ... & one z" | 1 h 15 min | 15 min |
+
+These are the reflexicons without fillers, with them it takes longer. Latin needs about 40 minutes, Romanian about two hours and
+Spanish many hours.
+
+#### With tables
+
+The other cartridge only looks for English pangrams, but much faster:
+
+```
+genesis/build.sh && blastem genesis/build/autograms.bin
+```
+
 There are five sentences to choose from and each takes 46 to 50 seconds to search. That is possible because most of the
 work is done in advance: the cartridge holds about 900 KB of tables that tell what the numerals still to be chosen are
 able to supply, so most dead ends are recognized with one or two lookups. To keep the tables small the counts are
 limited, which makes it miss about 1% of all pangrams.
 
-Two of the pangrams it finds are the first ones that Lee Sallows found with the Pangram Machine, built
+Two of the pangrams that both cartridges find are the first ones that Lee Sallows found with the Pangram Machine, built
 for exactly this in 1983:
 
 > This pangram lists four a's, one b, one c, two d's, twenty-nine e's, eight f's, three g's, five h's, eleven i's, one j, one k, three l's, two m's, twenty-two n's, fifteen o's, two p's, one q, seven r's, twenty-six s's, nineteen t's, four u's, five v's, nine w's, two x's, four y's and one z.
