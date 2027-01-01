@@ -1,0 +1,10 @@
+{
+  "name": "autograms-atelier",
+  "description": "Find autograms and reflexicons in many languages, or for any other list of numerals",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "build": "g++ by-numeral/search.cpp -o by-numeral/search.out -std=c++23 -O3 -march=native -pthread"
+  }
+}

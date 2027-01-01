@@ -34,11 +34,13 @@ It runs the [ad hoc search](#ad-hoc-search) from below, in JavaScript. The searc
 thousand parts that are handed out to a pool of webworkers. The size of the pool can be changed, depending on what else the
 computer is busy with.
 
-To try it locally, serve this folder with any web server, for example with the one below, and open http://127.0.0.1:8000
+To try it locally, run this and open http://127.0.0.1:8000
 
 ```
-python3 -m http.server --bind 127.0.0.1
+npm start
 ```
+
+It only needs node, there are no packages to install. Any other web server works as well.
 
 ### Ad hoc search
 
@@ -46,11 +48,11 @@ This native version goes through the whole search space, so it finds every refle
 numerals of a language. It is ad hoc because it takes any list of numerals on the spot, nothing has to be prepared for it:
 
 ```
-g++ by-numeral/search.cpp -o by-numeral/search.out -std=c++23 -O3 -march=native -pthread
+npm run build
 ./by-numeral/search.out <(node by-numeral/list.js romanian)
 ```
 
-It only has to be compiled once and it needs a CPU with AVX2 instructions.
+It only has to be built once. That takes g++, and a CPU with AVX2 instructions.
 
 | language  | reflexicons | without fillers | seconds |
 |-----------|------------:|----------------:|--------:|
