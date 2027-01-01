@@ -30,14 +30,13 @@ const languages = {
     italian: require('./languages/italian'),
     latin: require('./languages/latin'),
     romanian: require('./languages/romanian'),
-    'romanian-without-de': require('./src/romanian-without-de'),
     russian: require('./languages/russian'),
     spanish: require('./languages/spanish'),
     turkish: require('./languages/turkish'),
 }
 
 const parameters = {
-    language: process.argv.length > 2 ? process.argv[2] : 'romanian-without-de',
+    language: process.argv.length > 2 ? process.argv[2] : 'latin',
     startStrings: [],
     fudge: process.argv.length > 3 ? Number(process.argv[3]) : 10,
     prefixLength: 5,
