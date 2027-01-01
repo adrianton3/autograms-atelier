@@ -101,7 +101,7 @@ The second one also uses letters that are neither in the numerals nor in the res
 | English: This pangram contains    |     0.1 |
 | French: Cette phrase contient     |     0.1 |
 | Italian: Questa frase contiene    |    0.02 |
-| Romanian: Fraza aceasta include   |     1.1 |
+| Romanian: Fraza aceasta include   |     1.4 |
 
 #### Other numerals
 
@@ -151,7 +151,7 @@ makes them a good check for the one above. They pick the count of one letter at 
 | German    |     11 |        |                  0.06 |
 | Italian   |   0.02 |   0.02 |                 0.002 |
 | Latin     |    3.5 |    2.5 |                  0.03 |
-| Romanian  |    0.5 |    0.2 |                  0.04 |
+| Romanian  |    0.7 |    0.2 |                  0.04 |
 | Russian   |     16 |     24 |                  0.03 |
 | Spanish   |    0.9 |    1.9 |                   0.3 |
 | Turkish   |    4.2 |    1.3 |                  0.03 |
@@ -277,7 +277,8 @@ for exactly this in 1983:
 ### Web benchmark
 
 There is also a more static page that just logs the time it takes to find the Romanian reflexicon.
-This is used only for benchmarking reasons. Romanian was chosen as its first reflexicon is harder
+This is used only for benchmarking reasons, with the numerals from before "de" was added to them, see
+[below](#romanian-reflexiconsautograms), so that the times can be compared. Romanian was chosen as its first reflexicon is harder
 to find than the ones in the other available languages.
 
 https://adrianton3.github.io/autograms/bench.html
@@ -318,11 +319,16 @@ https://adrianton3.github.io/autograms/bench.html
 
 #### Romanian reflexicons/autograms
 
-> Șapte a-uri, patru ă-uri, zece c-uri, trei d-uri, șaisprezece e-uri, treizecișiunu i-uri, cinci n-uri, cinci o-uri, șase p-uri, douăzecișitrei r-uri, patru s-uri, opt ș-uri, nouă t-uri, douăzecișitrei u-uri, șase z-uri
+> Trei a-uri, nouă ă-uri, douăsprezece c-uri, douăsprezece d-uri, douăzeci și trei de e-uri, treizeci și unu de i-uri, cinci n-uri, douăsprezece o-uri, opt p-uri, douăzeci și două de r-uri, cinci s-uri, șapte ș-uri, opt t-uri, douăzeci și șase de u-uri, opt z-uri
 
-> Șase a-uri, cinci ă-uri, un â, un b, unsprezece c-uri, trei d-uri, nouăsprezece e-uri, un f, un g, un h, treizecișiunu i-uri, un î, un j, un k, un l, un m, douăzecișitrei n-uri, șase o-uri, șapte p-uri, un q, douăzecișitrei r-uri, cinci s-uri, opt ș-uri, nouă t-uri, un ț, patruzeci u-uri, un v, un w, un x, un y, șapte z-uri
+> Opt a-uri, patru ă-uri, un â, un b, zece c-uri, opt d-uri, douăzeci și șase de e-uri, un f, un g, un h, douăzeci și patru de i-uri, un î, un j, un k, un l, un m, optsprezece n-uri, opt o-uri, treisprezece p-uri, un q, douăzeci și patru de r-uri, șase s-uri, șapte ș-uri, unsprezece t-uri, un ț, patruzeci de u-uri, un v, un w, un x, un y, zece z-uri
 
-> Fraza aceasta include zece a-uri, opt ă-uri, unsprezece c-uri, șapte d-uri, douăzecișiunu e-uri, douăzecișinouă i-uri, șase n-uri, zece o-uri, șapte p-uri, douăzecișitrei r-uri, patru s-uri, opt ș-uri, nouă t-uri, treizeci u-uri, două f-uri, două l-uri și zece z-uri.
+> Această frază include șapte a-uri, douăsprezece ă-uri, treisprezece c-uri, douăsprezece d-uri, treizeci și șase de e-uri, două f-uri, treizeci și trei de i-uri, două l-uri, șapte n-uri, unsprezece o-uri, nouă p-uri, douăzeci și nouă de r-uri, opt s-uri, nouă ș-uri, zece t-uri, treizeci și unu de u-uri și douăsprezece z-uri.
+
+The first Romanian reflexicon that this project found doesn't have "de" after the numbers from 20 on. The grammar of the
+Romanian Academy asks for it, [quoted here](https://diacritica.wordpress.com/2011/02/09/regula-zilei-20-ani-20-de-ani/):
+
+> Șapte a-uri, patru ă-uri, zece c-uri, trei d-uri, șaisprezece e-uri, treizeci și unu i-uri, cinci n-uri, cinci o-uri, șase p-uri, douăzeci și trei r-uri, patru s-uri, opt ș-uri, nouă t-uri, douăzeci și trei u-uri, șase z-uri
 
 #### Russian reflexicons
 

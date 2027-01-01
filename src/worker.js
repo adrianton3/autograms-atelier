@@ -22,6 +22,8 @@
 		importScripts(`../languages/${language}.js`)
 	})
 
+	importScripts('romanian-without-de.js')
+
 	self.addEventListener('message', ({ data }) => {
 		if (data.type === 'solve') {
 			const { parameters } = data

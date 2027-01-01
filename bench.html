@@ -33,6 +33,7 @@
 
     <script src="languages/italian.js"></script>
     <script src="languages/romanian.js"></script>
+    <script src="src/romanian-without-de.js"></script>
     <script src="languages/latin.js"></script>
     <script src="languages/english.js"></script>
     <script src="languages/french.js"></script>
@@ -50,7 +51,7 @@
             const pool = auto.makePool(navigator.hardwareConcurrency, handleMessage)
 
             const parameters = {
-                language: 'romanian',
+                language: 'romanian-without-de',
                 startStrings: [],
                 fudge: 11,
                 prefixLength: 4,
