@@ -168,29 +168,6 @@
 		})
 	}
 
-	function getMax (entries) {
-		const max = new Int8Array(entries[0].length).fill(0)
-
-		entries.forEach((entry) => {
-			entry.forEach((value, index) => {
-				max[index] = Math.max(max[index], value)
-			})
-		})
-
-		return max
-	}
-
-	function getSpanForIndex (countMax, countStartRestMax, fudge) {
-		return new Int8Array(
-			countMax.map(
-				(value, index) => Math.min(
-					fudge,
-					Math.ceil((countMax.length - index) * countMax[index]) + countStartRestMax[index] + 1
-				)
-			)
-		)
-	}
-
 	function generateRelated (alphabet, letters, numeralOne, string) {
 		const nonLetters = [...getCountNonLetters(letters, string).keys()]
 
@@ -225,7 +202,7 @@
 			.map(({ letter }) => letter)
 	}
 
-	function prepare (alphabet, numerals, startStringsRaw, fudge) {
+	function prepare (alphabet, numerals, startStringsRaw) {
 		const lettersRaw = getLettersAlphabetic(numerals)
 
 		const startStrings = startStringsRaw.flatMap((string) =>
@@ -241,47 +218,16 @@
 		})
 
 		const signatures = getSignatures(letters, numerals)
-		const count = getCountMax(letters, signatures)
 		const countStartMin = getCountMin(numerals, letters, startStrings)
 		const countStartRest = getCountRest(numerals, letters, startStrings, countStartMin)
-		const countStartRestMax = getMax(countStartRest)
-		const spanForIndex = getSpanForIndex(count, countStartRestMax, fudge)
 
 		return {
 			letters,
-			count,
 			signatures,
 			countStartMin,
 			countStartRest,
-			spanForIndex,
 			startStrings,
 		}
-	}
-
-	function stringifyArray (array) {
-		return [...array].map((element) => element.toString().padStart(3, ' '))
-			.join(' ')
-	}
-
-	function getInfo (alphabet, numerals, startStrings, fudge, output) {
-		output('log', `numeral count: ${numerals.length}`)
-
-		const letters = getLettersAlphabetic(numerals)
-		output('log', 'letters sorted alphabetically:')
-		output('log', stringifyArray(letters))
-
-		const countStartMin = getCountMin(numerals, letters, startStrings)
-
-		output('log', 'count start min:')
-		output('log', stringifyArray(countStartMin))
-
-		const preMax = prepare(alphabet, numerals, startStrings, fudge)
-
-		output('log', 'sorted by median, max, average:')
-		output('log', stringifyArray(preMax.letters))
-
-		output('log', 'branching factor:')
-		output('log', stringifyArray(preMax.spanForIndex))
 	}
 
 	function inflate (alphabet, letters, count, numerals, startString) {
@@ -314,20 +260,8 @@
 		return `${intro} ${parts.join(', ')} ${lastSeparator} ${partLast}.`
 	}
 
-	if (typeof window === 'undefined' && typeof WorkerGlobalScope === 'undefined') {
-		Object.assign(module.exports, {
-			getInfo,
-			prepare,
-			inflate,
-			stringifyArray,
-		})
-	} else {
-		auto.runner = auto.runner || {}
-		Object.assign(auto.runner, {
-			getInfo,
-			prepare,
-			inflate,
-			stringifyArray,
-		})
-	}
+	Object.assign(module.exports, {
+		prepare,
+		inflate,
+	})
 })()

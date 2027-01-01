@@ -168,7 +168,7 @@ async function search (binaryPath, args) {
 
 async function build (language, directory) {
     const { alphabet, numerals } = require(`../languages/${language}`)
-    const prepared = prepare(alphabet, numerals, [], 10) // the last one does not matter here, nothing is cut off
+    const prepared = prepare(alphabet, numerals, [])
     const tuning = getTuning(language, prepared.letters)
 
     const searchPath = path.join(directory, language)

@@ -1,6 +1,6 @@
 // Finds ALL solutions; the order of the letters only affects speed, never the result.
 //
-// Letter counts are fixed one at a time (depth first), as in template-multi.cpp, but:
+// Letter counts are fixed one at a time (depth first), but:
 //   1. a branch is dropped as soon as the numerals that are still to be chosen can no longer
 //      supply the letters that were promised - or are bound to supply too many of them
 //   2. the last `lookedUp` letters are not searched, they are looked up in a hash table

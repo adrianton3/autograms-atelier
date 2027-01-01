@@ -1,7 +1,5 @@
 .idea
 .vscode
-a.out
-runner.cpp
 fast.out
 runner-fast.cpp
 tables.out

@@ -167,9 +167,6 @@ void readInput (const char* path) {
     letters.resize(letterCount);
     for (auto& letter : letters) { input >> letter; }
 
-    int span; // only used by the original search
-    for (int j = 0; j < letterCount; j++) { input >> span; }
-
     signatures.assign(numeralCount, std::vector<int>(letterCount));
     for (auto& signature : signatures) {
         for (auto& count : signature) { input >> count; }

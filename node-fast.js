@@ -75,8 +75,7 @@ function main () {
 
     const { alphabet, numerals } = require(`./languages/${parameters.language}`)
 
-    // fudge does not matter here: nothing is cut off
-    const prepared = prepare(alphabet, numerals, parameters.startStrings, 10)
+    const prepared = prepare(alphabet, numerals, parameters.startStrings)
     const tuning = getTuning(parameters.language, prepared.letters)
 
     const sourcePath = path.join(__dirname, 'runner-fast.cpp')

@@ -21,11 +21,10 @@ const { prepare } = require('../src/runner/common')
 
 const execFileAsync = promisify(execFile)
 
-function generateInput ({ letters, signatures, spanForIndex }) {
+function generateInput ({ letters, signatures }) {
     return [
         `${letters.length} ${signatures.length}`,
         letters.join(' '),
-        spanForIndex.join(' '),
         ...signatures.map((signature) => signature.join(' ')),
     ].join('\n')
 }
@@ -47,7 +46,7 @@ async function main () {
         const inputPath = path.join(directory, 'input.dat')
         const binaryPath = path.join(directory, 'tune')
 
-        fs.writeFileSync(inputPath, generateInput(prepare(alphabet, numerals, [], 10)))
+        fs.writeFileSync(inputPath, generateInput(prepare(alphabet, numerals, [])))
         execFileSync(
             'g++',
             [path.join(__dirname, 'tune.cpp'), '-o', binaryPath, '-std=c++20', '-O3', '-march=native'],

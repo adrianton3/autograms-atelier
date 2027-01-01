@@ -3,9 +3,19 @@ Find autograms and reflexicons in Danish, Dutch, English, Esperanto, Finnish, Fr
 This was used to find the first documented reflexicons in Latin and Romanian.
 A slightly modified (but hacky) version of this was used to find the first reflexicon in Swedish.
 
-The algorithms is exhaustive and it would take hours to completely explore the search space,
-but due to a few heuristics the search space is traversed in such a way that solutions are found in at most a few seconds. The single-threaded native version finds a (the only) reflexicon in Romanian in a bit over 9 seconds
-on a mobile-grade CPU from 2021 (AMD 5800H). The multi-threaded version finds the same reflexicon in just under 1 second. Romanian was used as the main benchmark since out of all tested languages it has the longest numerals and there are 15 letters used by them. This is a lot compared to say, Italian with its much shorter numerals, no 'decoration' around letters in the plural and use of only 13 letters in its numerals. The 3 Italian reflexicons are found in 0.06 seconds by comparison (when run on multiple threads). Reflexicons were favored when choosing a benchmark because they are more strict than autograms - there is no padding or "slack" given by an intro/outro. For this reason reflexicons are not even guaranteed to exist for a given language.
+Those reflexicons were found with an earlier search that is not here anymore, only in the history of this repository. Going
+through its whole search space would have taken hours, but a few heuristics made it run into solutions within seconds. The
+searches that took its place always go through everything, so they also tell how many solutions there are:
+
++ the [ad hoc search](#ad-hoc-search) takes any list of numerals, and for most languages it needs less than a tenth of a
+second. The [web version](#web-version) runs the same search in the browser
+
++ the [prepared searches](#prepared-searches) are made for one list of numerals at a time
+
+Most of the numbers here are about reflexicons because they are more strict than autograms - there is no padding or "slack"
+given by an intro/outro. For this reason reflexicons are not even guaranteed to exist for a given language.
+
+All times were measured on a mobile-grade CPU from 2021 (AMD 5800H).
 
 ### Web version
 
@@ -20,27 +30,20 @@ any current browser, without anything to install.
 + letters that appear nowhere else can be added as "one x", to find pangrams. If there are several ways to choose them then
 only the first one is shown, together with the number of ways
 
-It is the same search as in the [complete search](#complete-search) below, in JavaScript. The search is split into a few
+It runs the [ad hoc search](#ad-hoc-search) from below, in JavaScript. The search is split into a few
 thousand parts that are handed out to a pool of webworkers. The size of the pool can be changed, depending on what else the
 computer is busy with.
 
-To try it locally, serve this folder with any web server, for example:
+To try it locally, serve this folder with any web server, for example with the one below, and open http://127.0.0.1:8000
 
 ```
-python3 -m http.server
+python3 -m http.server --bind 127.0.0.1
 ```
 
-### Native version
+### Ad hoc search
 
-The binary version was written mainly to see how fast it can be compared to the web one.
-Numeral signatures, search spans and other data used to direct the search is computed using the same logic
-as in the web benchmark (this time using node) and from this a cpp file is generated which is then fed to a c++ compiler. The same data could be obtained entirely at compile-time in c++ with `constexpr` and friends but the
-JavaScript logic was already tried and tested and works just fine.
-
-### Complete search
-
-There is another native version that goes through the whole search space, so it finds every reflexicon that can be
-written with the numerals of a language, for most languages in less than a tenth of a second:
+This native version goes through the whole search space, so it finds every reflexicon that can be written with the
+numerals of a language. It is ad hoc because it takes any list of numerals on the spot, nothing has to be prepared for it:
 
 ```
 g++ by-numeral/search.cpp -o by-numeral/search.out -std=c++23 -O3 -march=native -pthread
@@ -66,10 +69,8 @@ It only has to be compiled once and it needs a CPU with AVX2 instructions.
 | Swedish   |          73 |               1 |    0.01 |
 | Turkish   |        1852 |              10 |    0.03 |
 
-A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, on
-the same CPU as above and with 16 threads.
-
-The first native version takes a long time to get to a Spanish solution, so use this one for it.
+A filler is a letter that is only there to be counted, like "one x". The times are for the complete search, with
+16 threads.
 
 #### How it works
 
@@ -105,8 +106,8 @@ The second one also uses letters that are neither in the numerals nor in the res
 
 #### Other numerals
 
-It doesn't need any preparation for a language, so it can search any list of numerals. They go in a text file with one
-numeral per line, starting with 1, and `@` where the letter goes:
+Any other list of numerals can be searched as well. They go in a text file with one numeral per line, starting with 1, and
+`@` where the letter goes:
 
 ```
 one @
@@ -137,26 +138,28 @@ node tools/numerals.js
 
 English and Italian stop a bit too early to be sure, but searching with longer lists didn't turn up any more reflexicons.
 
-### Letter by letter
+### Prepared searches
 
-There are more complete searches. They are slower, but they work in a different way and find the same solutions, which
-makes them a good check for the one above. They pick the count of one letter at a time, like the first native version.
+There are more complete searches, but each of them has to be prepared for one list of numerals that is known in advance: it is
+compiled for a single language, with an order of its letters that took a while to find. They are slower, but they work in a
+different way and find the same solutions, which makes them a good check for the ad hoc search. They pick the count of one
+letter at a time.
 
-| language  | bounds | tables | by numeral, see above |
-|-----------|-------:|-------:|----------------------:|
-| Danish    |   0.04 |    1.2 |                  0.01 |
-| English   |    0.1 |   0.05 |                 0.007 |
-| Esperanto |   0.03 |   0.04 |                 0.003 |
-| French    |    0.8 |    0.3 |                  0.03 |
-| German    |     11 |        |                  0.06 |
-| Italian   |   0.02 |   0.02 |                 0.002 |
-| Latin     |    3.5 |    2.5 |                  0.03 |
-| Romanian  |    0.7 |    0.2 |                  0.04 |
-| Russian   |     16 |     24 |                  0.03 |
-| Spanish   |    0.9 |    1.9 |                   0.3 |
-| Turkish   |    4.2 |    1.3 |                  0.03 |
+| language  | bounds | tables | ad hoc |
+|-----------|-------:|-------:|-------:|
+| Danish    |   0.04 |    1.2 |   0.01 |
+| English   |    0.1 |   0.05 |  0.007 |
+| Esperanto |   0.03 |   0.04 |  0.003 |
+| French    |    0.8 |    0.3 |   0.03 |
+| German    |     11 |        |   0.06 |
+| Italian   |   0.02 |   0.02 |  0.002 |
+| Latin     |    3.5 |    2.5 |   0.03 |
+| Romanian  |    0.7 |    0.2 |   0.04 |
+| Russian   |     16 |     24 |   0.03 |
+| Spanish   |    0.9 |    1.9 |    0.3 |
+| Turkish   |    4.2 |    1.3 |   0.03 |
 
-These are seconds, on the same CPU and including the time it takes to make the tables.
+These are seconds, with 16 threads and including the time it takes to make the tables.
 
 #### With bounds
 
@@ -276,12 +279,9 @@ for exactly this in 1983:
 
 ### Web benchmark
 
-There is also a more static page that just logs the time it takes to find the Romanian reflexicon.
-This is used only for benchmarking reasons, with the numerals from before "de" was added to them, see
-[below](#romanian-reflexiconsautograms), so that the times can be compared. Romanian was chosen as its first reflexicon is harder
-to find than the ones in the other available languages.
-
-https://adrianton3.github.io/autograms/bench.html
+`bench.html` is for comparing computers. It logs how long it takes to find all Romanian autograms that start with "Această frază
+include", using all threads. It always goes through the whole search space, so the work is the same everywhere. That takes about 19
+seconds on the CPU from above. Serve it in the same way as the [web version](#web-version).
 
 ### Autograms found by this project
 

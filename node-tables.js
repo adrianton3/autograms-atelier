@@ -80,8 +80,7 @@ function main () {
 
     const { alphabet, numerals } = require(`./languages/${language}`)
 
-    // fudge does not matter here: nothing is cut off
-    const prepared = prepare(alphabet, numerals, startStrings, 10)
+    const prepared = prepare(alphabet, numerals, startStrings)
     const order = getOrder(language, prepared.letters)
 
     const sourcePath = path.join(__dirname, 'runner-tables.cpp')

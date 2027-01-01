@@ -118,7 +118,7 @@ function main () {
             return
         }
 
-        const { last, highest, undecided } = analyze(prepare(alphabet, numerals, [], 10).signatures)
+        const { last, highest, undecided } = analyze(prepare(alphabet, numerals, []).signatures)
 
         console.log(undecided > 0
             ? `${language}: goes up to ${last}, which may not be enough. Add numerals up to ${undecided} and check again`
