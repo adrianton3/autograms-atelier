@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Posters of the search trees</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; display: grid; grid-template-columns: 330px 1fr; height: 100vh; font: 13px/1.35 system-ui, sans-serif; background: #8f8f8c; color: #222; }
+#panel { overflow-y: auto; background: #f4f4f1; padding: 14px 16px 30px; }
+h1 { font-size: 17px; margin: 0 0 10px; }
+h2 { font-size: 13px; margin: 20px 0 7px; padding-top: 10px; border-top: 1px solid #d5d5cf; }
+select, input[type=text], textarea { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
+textarea { resize: vertical; }
+button { font: inherit; padding: 5px 9px; border: 1px solid #aaa; border-radius: 4px; background: #fff; cursor: pointer; }
+button:hover { background: #eee; }
+button.main { background: #2b6a3d; border-color: #2b6a3d; color: #fff; }
+button.main:hover { background: #235632; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin: 7px 0; }
+.row > select { flex: 1; width: auto; min-width: 0; }
+.slider { display: grid; grid-template-columns: 122px 1fr 42px; gap: 8px; align-items: center; margin: 3px 0; }
+.slider input { width: 100%; margin: 0; accent-color: #2b6a3d; }
+.slider output { text-align: right; color: #666; font-variant-numeric: tabular-nums; }
+#direction { display: flex; }
+#direction button { padding: 2px 6px; display: flex; }
+#direction button:first-child { border-radius: 4px 0 0 4px; }
+#direction button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+#direction button[aria-pressed=true] { background: #2b6a3d; border-color: #2b6a3d; color: #fff; }
+#direction svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+#direction circle, #direction ellipse { fill: currentColor; stroke: none; }
+#colours { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; }
+#colours label { display: flex; align-items: center; gap: 7px; }
+#colours input { width: 34px; height: 24px; padding: 1px; border: 1px solid #aaa; background: #fff; }
+#themes { display: grid; grid-template-columns: 1fr 1fr; }
+#themes button { display: flex; align-items: center; gap: 5px; padding: 4px 7px; }
+#themes i { width: 9px; height: 17px; margin-right: -5px; border: 1px solid #0003; }
+#themes i:last-of-type { margin-right: 0; }
+.note { color: #666; margin: 6px 0; }
+#stage { overflow: auto; display: flex; padding: 22px; }
+#paper { margin: auto; box-shadow: 0 3px 16px #0007; cursor: zoom-in; display: block; }
+#paper.large { cursor: zoom-out; }
+#print { display: none; }
+@media (max-width: 760px) {
+    body { display: flex; flex-direction: column-reverse; height: auto; min-height: 100vh; justify-content: flex-end; }
+    #stage { height: 62vh; flex: none; }
+}
+@media print {
+    body { display: block; height: auto; background: none; }
+    #panel, #stage { display: none; }
+    #print { display: block; }
+    #print svg { display: block; }
+}
+</style>
+<style id="page"></style>
+</head>
+<body>
+<div id="panel">
+    <h1>Posters of the search trees</h1>
+    <div class="row"><select id="language"></select></div>
+    <div class="row">
+        <select id="size"></select>
+        <div id="direction" role="group" aria-label="Direction of the paper">
+            <button data-direction="portrait" title="Portrait" aria-label="Portrait">
+                <svg viewBox="0 0 24 24"><rect x="5.5" y="2.5" width="13" height="19" rx="1"/><path d="M12 18v-6"/><circle cx="12" cy="9.5" r="3.2"/></svg>
+            </button>
+            <button data-direction="landscape" title="Landscape" aria-label="Landscape">
+                <svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="1"/><path d="M12 16v-4"/><ellipse cx="12" cy="10.5" rx="4.6" ry="2.4"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <h2>Shape</h2>
+    <div class="row">
+        <button class="main" id="fit">Fit to the paper</button>
+        <button id="another">Grow another one</button>
+        <button id="original">Original shape</button>
+    </div>
+    <div id="shape"></div>
+
+    <h2>Drawing</h2>
+    <div id="drawing"></div>
+
+    <h2>Colours</h2>
+    <div class="row" id="themes"></div>
+    <div id="colours"></div>
+    <div id="tint"></div>
+
+    <h2>Text</h2>
+    <div class="row"><input type="text" id="title"></div>
+    <div class="row"><input type="text" id="line"></div>
+    <div class="row"><textarea id="text" rows="4"></textarea></div>
+    <div class="row"><select id="which"></select><select id="font"></select></div>
+    <div id="letters"></div>
+
+    <h2>Save</h2>
+    <div class="row">
+        <button class="main" id="pdf">PDF</button>
+        <button id="png">PNG, 300 dpi</button>
+        <button id="svg">SVG</button>
+    </div>
+    <p class="note" id="info"></p>
+    <p class="note">PDF: choose "Save as PDF" in the window that opens, the paper size is already set. Everything you change is
+    remembered in this browser. <button id="reset">Start over</button></p>
+</div>
+<div id="stage"><canvas id="paper"></canvas></div>
+<div id="print"></div>
+<script src="reflexicons.js"></script>
+<script src="tree.js"></script>
+<script src="poster.js"></script>
+</body>
+</html>
