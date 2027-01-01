@@ -74,6 +74,10 @@ const reflexicons = {
     "Swedish": [
         "tre a:n, åtta e:n, fem f, två i:n, fyra m, tio n, tre o:n, fem r, två s, tretton t:n, fem v:n, två x, två y:n, sex å:n"
     ],
+    "Toki Pona": [
+        "a luka luka wan, k luka luka, l luka luka, n tu, t luka, u luka luka tu tu, w tu",
+        "a luka, k luka, l luka, u luka"
+    ],
     "Turkish": [
         "iki a, beş b, üç ç, beş d, altı e, iki ı, on dört i, yedi k, iki l, iki n, iki o, dört ö, dört r, beş ş, beş t, üç ü, iki y",
         "iki ç, iki d, iki e, yirmi sekiz i, on dört k, iki m, iki n, iki o, iki ö, üç r, iki s, iki t, iki ü, iki y, iki z",

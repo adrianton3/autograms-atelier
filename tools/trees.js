@@ -155,6 +155,9 @@ void mergeRecorded () {
 `
 }
 
+// toki-pona -> Toki Pona
+const toTitle = (language) => language.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join(' ')
+
 const parseNumbers = (line) => line.trim().split(' ').map(Number)
 
 async function compile (sourcePath, binaryPath) {
@@ -192,7 +195,7 @@ function describeTree (language, order, levels, branches) {
     const sumOf = (column) => branches.reduce((sum, branch) => branch[0] === 1 ? sum + branch[column] : sum, 0)
 
     return {
-        name: language[0].toUpperCase() + language.slice(1),
+        name: toTitle(language),
         order,
         total: levels.reduce((sum, count) => sum + count, 0),
         levels,
@@ -254,7 +257,7 @@ async function main () {
             return
         }
 
-        writePage(trees, ({ name }) => !available.includes(name.toLowerCase()))
+        writePage(trees, ({ name }) => !available.map(toTitle).includes(name))
     } finally {
         fs.rmSync(directory, { recursive: true })
     }

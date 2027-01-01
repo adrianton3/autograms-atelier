@@ -4,7 +4,8 @@
 	const own = '' // the value of the option for something that isn't one of the suggestions
 	const shownMax = 200
 
-	const capitalize = (text) => `${text[0].toUpperCase()}${text.slice(1)}`
+	// toki-pona -> Toki Pona
+	const toTitle = (name) => name.split('-').map((word) => `${word[0].toUpperCase()}${word.slice(1)}`).join(' ')
 
 	function setOptions (select, options, ownLabel) {
 		select.replaceChildren(
@@ -32,7 +33,7 @@
 
 		setOptions(
 			elements.language,
-			Object.keys(languages).sort().map((name) => ({ value: name, label: capitalize(name) })),
+			Object.keys(languages).sort().map((name) => ({ value: name, label: toTitle(name) })),
 			'My own numerals',
 		)
 

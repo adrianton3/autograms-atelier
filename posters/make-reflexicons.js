@@ -64,7 +64,7 @@ function findReflexicons (language) {
 
 const reflexicons = {}
 for (const { name, sols, pure } of JSON.parse(trees)) {
-    reflexicons[name] = findReflexicons(name.toLowerCase())
+    reflexicons[name] = findReflexicons(name.toLowerCase().replace(' ', '-'))
     const expected = pure || sols
     if (reflexicons[name].length !== expected) { throw new Error(`${name}: found ${reflexicons[name].length}, but there are ${expected} in trees.html`) }
     console.log(`${name}: ${expected}${pure || !sols ? '' : ' with fillers'}`)

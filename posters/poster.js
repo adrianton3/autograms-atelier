@@ -96,12 +96,13 @@ async function loadTrees () {
 const ownNames = {
     Bulgarian: 'Български', Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Estonian: 'Eesti',
     Finnish: 'Suomi', French: 'Français', German: 'Deutsch', Italian: 'Italiano', Latin: 'Latina', Lithuanian: 'Lietuvių', Romanian: 'Română',
-    Russian: 'Русский', Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska', Turkish: 'Türkçe',
+    Russian: 'Русский', Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska', 'Toki Pona': 'toki pona', Turkish: 'Türkçe',
 }
 
-// As a sentence. In Turkish the capital i has a dot as well
+// As a sentence. In Turkish the capital i has a dot as well, and in Toki Pona sentences don't start with a capital letter
 const toSentence = (name, index) => {
     const text = reflexicons[name][index]
+    if (name === 'Toki Pona') { return `${text}.` }
     return `${text[0].toLocaleUpperCase(name === 'Turkish' ? 'tr' : 'en')}${text.slice(1)}.`
 }
 
@@ -485,7 +486,7 @@ ${[...paths, ...lines].join('\n')}
 function download (content, type, ending) {
     const link = document.createElement('a')
     link.href = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }))
-    link.download = `${store.language.toLowerCase()}-${getPaper(store.all).width}x${getPaper(store.all).height}mm${ending}`
+    link.download = `${store.language.toLowerCase().replace(' ', '-')}-${getPaper(store.all).width}x${getPaper(store.all).height}mm${ending}`
     link.click()
     setTimeout(() => { URL.revokeObjectURL(link.href) }, 60000)
 }

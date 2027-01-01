@@ -566,7 +566,8 @@ function showLanguage (lang) {
         'aria-label',
         `Search tree for ${lang.name}: ${formatNumber(lang.total)} nodes, ${describeReflexicons(lang)}`,
     )
-    byId('leafkey').textContent = `Leaf: about ${formatNumber(lang.nodesPerLeaf)} nodes on branches too small to draw`
+    const perLeaf = formatNumber(lang.nodesPerLeaf)
+    byId('leafkey').textContent = `Leaf: about ${perLeaf} node${perLeaf === '1' ? '' : 's'} on branches too small to draw`
     byId('purekey').textContent = lang.pure.toLocaleString('en')
     byId('fruitkey').textContent = (lang.sols - lang.pure).toLocaleString('en')
 
