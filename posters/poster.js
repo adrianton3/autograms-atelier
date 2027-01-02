@@ -94,9 +94,10 @@ async function loadTrees () {
 }
 
 const ownNames = {
-    Bulgarian: 'Български', Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English', Esperanto: 'Esperanto', Estonian: 'Eesti',
-    Finnish: 'Suomi', French: 'Français', German: 'Deutsch', Italian: 'Italiano', Latin: 'Latina', Lithuanian: 'Lietuvių', Romanian: 'Română',
-    Russian: 'Русский', Slovenian: 'Slovenščina', Spanish: 'Español', Swedish: 'Svenska', 'Toki Pona': 'toki pona', Turkish: 'Türkçe',
+    Ainu: 'Aynu itak', Bulgarian: 'Български', Czech: 'Čeština', Danish: 'Dansk', Dutch: 'Nederlands', English: 'English',
+    Esperanto: 'Esperanto', Estonian: 'Eesti', Finnish: 'Suomi', French: 'Français', German: 'Deutsch', Italian: 'Italiano',
+    Kazakh: 'Қазақша', Latin: 'Latina', Lithuanian: 'Lietuvių', Romanian: 'Română', Russian: 'Русский', Slovenian: 'Slovenščina',
+    Spanish: 'Español', Swedish: 'Svenska', 'Toki Pona': 'toki pona', Turkish: 'Türkçe',
 }
 
 // As a sentence. In Turkish the capital i has a dot as well, and in Toki Pona sentences don't start with a capital letter
